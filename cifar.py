@@ -39,6 +39,25 @@ def augment(x):
                   rows[:, None, :, None], cols[:, None, None, :]]
 
 
+@torch.no_grad()
+def recalibrate_bn(model, x, batch=500):
+    """Re-measure every batch-norm layer's running mean and variance on x. No weights change.
+
+    Compression shifts the activations, so the averages stored during training go stale.
+    momentum=None makes PyTorch keep an exact average over all batches, not a decaying one.
+    """
+    bns = [m for m in model.modules() if isinstance(m, nn.BatchNorm2d)]
+    for bn in bns:
+        bn.reset_running_stats()
+        bn.momentum = None
+    model.train()
+    for i in range(0, len(x), batch):
+        model(x[i:i + batch])
+    for bn in bns:
+        bn.momentum = 0.1  # PyTorch's default, used by training
+    return model.eval()
+
+
 class Block(nn.Module):
     def __init__(self, c_in, c_out, stride):
         super().__init__()

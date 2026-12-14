@@ -1,6 +1,6 @@
 import torch
 
-from cifar import SPLIT_SIZES, ResNet20, augment
+from cifar import SPLIT_SIZES, ResNet20, augment, recalibrate_bn
 from compress import count_params
 from mnist import split_indices
 
@@ -24,3 +24,13 @@ def test_augment_keeps_shape_and_only_moves_pixels():
     assert out.shape == x.shape
     # Every output pixel is either a copied input value or padding zero.
     assert torch.isin(out[out != 0], x).all()
+
+
+def test_recalibrate_bn_stores_the_true_mean_of_its_input():
+    torch.manual_seed(0)
+    model, x = ResNet20(), torch.randn(64, 3, 32, 32)
+    recalibrate_bn(model, x, batch=16)
+    with torch.no_grad():
+        expected = model.conv(x).mean((0, 2, 3))  # what the first batch norm sees
+    torch.testing.assert_close(model.bn.running_mean, expected, atol=1e-5, rtol=1e-4)
+    assert not model.training and model.bn.momentum == 0.1

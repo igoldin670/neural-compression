@@ -243,22 +243,22 @@ A conv weight has shape (out, in, 3, 3). Each output channel is a dot product wi
 
 **First sweep** ([sweep_cifar.py](sweep_cifar.py)). SVD on all 18 convs inside the residual blocks, keeping the same *fraction* of each conv's maximum rank. One fixed rank would mean different things for 16-, 32- and 64-channel layers. Quantization covers every conv and the final linear layer. **No fine-tuning, validation only.**
 
-![Accuracy against saved file size. Quantization stays near 92% down to int4 at 187 KB. SVD falls steeply: 69% when keeping 75% of each conv's rank, and about 10% (chance) at 25% or below.](assets/cifar_sweep.png)
+![Accuracy against saved file size. Quantization stays near 92% down to int4 at 187 KB. Plain SVD falls steeply, to 69% at 75% of rank. Batch-norm recalibration lifts SVD to 89.7% at 75% and 77% at 50%.](assets/cifar_sweep.png)
 
-| Model | Val accuracy | Parameters | File size (measured) | GPU, 1,000 images | CPU, 1 image |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Original | 92.22% | 269,722 | 1,095.5 KB | 37.9 ms | 2.28 ms |
-| SVD, 0.125 of rank | 9.96% | 39,898 | 204.9 KB | 36.9 ms | 2.52 ms |
-| SVD, 0.25 of rank | 10.00% | 77,338 | 351.2 KB | 50.3 ms | 2.70 ms |
-| SVD, 0.375 of rank | 24.72% | 114,778 | 497.4 KB | 59.3 ms | 2.77 ms |
-| SVD, 0.5 of rank | 26.14% | 152,218 | 643.7 KB | 41.3 ms | 2.84 ms |
-| SVD, 0.625 of rank | 47.92% | 189,658 | 789.9 KB | 43.6 ms | 2.82 ms |
-| SVD, 0.75 of rank | 69.32% | 227,098 | 936.2 KB | 42.1 ms | 2.83 ms |
-| int8 | 92.20% | same as original | 317.9 KB | 38.2 ms | 2.96 ms |
-| int6 (not packed) | 92.14% | same as original | 317.9 KB | 38.2 ms | 2.97 ms |
-| int4 | 89.96% | same as original | 186.9 KB | 38.2 ms | 2.96 ms |
-| int3 (not packed) | 79.44% | same as original | 317.9 KB | 38.1 ms | 2.97 ms |
-| int2 | 11.10% | same as original | 121.3 KB | 38.0 ms | 2.94 ms |
+| Model | Val accuracy | + batch-norm recalibration | Parameters | File size (measured) | GPU, 1,000 images | CPU, 1 image |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original | 92.22% | **92.20%** | 269,722 | 1,095.5 KB | 38.0 ms | 2.32 ms |
+| SVD, 0.125 of rank | 9.96% | **10.98%** | 39,898 | 204.9 KB | 37.1 ms | 2.56 ms |
+| SVD, 0.25 of rank | 10.00% | **24.88%** | 77,338 | 351.2 KB | 50.7 ms | 2.70 ms |
+| SVD, 0.375 of rank | 24.72% | **55.32%** | 114,778 | 497.4 KB | 59.5 ms | 2.67 ms |
+| SVD, 0.5 of rank | 26.14% | **76.96%** | 152,218 | 643.7 KB | 41.5 ms | 2.72 ms |
+| SVD, 0.625 of rank | 47.92% | **86.20%** | 189,658 | 789.9 KB | 43.8 ms | 2.75 ms |
+| SVD, 0.75 of rank | 69.32% | **89.70%** | 227,098 | 936.2 KB | 42.3 ms | 2.82 ms |
+| int8 | 92.20% | **92.14%** | same as original | 317.9 KB | 38.4 ms | 3.39 ms |
+| int6 (not packed) | 92.14% | **92.36%** | same as original | 317.9 KB | 38.3 ms | 2.93 ms |
+| int4 | 89.96% | **91.40%** | same as original | 186.9 KB | 38.3 ms | 2.92 ms |
+| int3 (not packed) | 79.44% | **88.20%** | same as original | 317.9 KB | 38.2 ms | 2.93 ms |
+| int2 | 11.10% | **20.54%** | same as original | 121.3 KB | 38.2 ms | 2.93 ms |
 
 **What this shows:**
 - **SVD hurts ResNet-20 far more than it hurt the MLP.** Keeping 75% of every conv's rank drops accuracy from 92.22% to 69.32%. Keeping 25% or less gives about 10%, which is chance for 10 classes.
@@ -267,7 +267,13 @@ A conv weight has shape (out, in, 3, 3). Each output channel is a dot product wi
 
 **Is it a bug?** I checked three layers by hand (a one-off check, not saved in the repo). Each conv compressed *alone* to 75% of its rank costs only about 1 point (91.1–91.3%). ResNet's conv weights just aren't very low-rank: at 75% of the rank, early layers keep only 91–95% of their weight "energy" (the sum of squared singular values). The last conv is the exception, keeping 99.2% at half its rank, and compressing it alone changes nothing. If 18 layers each cost about 1 point and the losses simply added, the drop would be about 18 points. The measured drop is 22.9. That's a first hint that the losses compound on a real network, but the next step measures every layer properly.
 
-**Likely part of the cause: batch norm.** Each conv is followed by batch norm, which uses running averages of the activations it saw in training. Compression shifts those activations, so the stored averages go stale. Re-measuring them on the calibration set is a cheap fix to test.
+**Batch-norm recalibration.** Each conv is followed by batch norm, which stores a running mean and variance of the activations it saw in training. Compression shifts those activations, so the stored values go stale. `recalibrate_bn` in [cifar.py](cifar.py) resets them and re-measures them on the 5,000 calibration images. No weights change, and nothing is learned.
+
+- **It recovers a lot of SVD's loss.** At 75% of rank, accuracy goes from 69.32% to **89.70%**. At 50% it goes from 26.14% to **76.96%**. int4 goes from 89.96% to **91.40%**.
+- **First attempt: recalibrating on plain images was wrong.** It dropped the *uncompressed* model from 92.22% to 91.40%. During training, batch norm only ever saw augmented images (flipped and cropped with black borders), and the layers after it learned those statistics. Recalibrating on augmented calibration images leaves the original at 92.20%, and every model in the table uses that version. One fixed augmented copy of the calibration set, made from seed 0, is shared by all models.
+- **SVD is still much harsher than on the MLP,** even after recalibration: about 2.5 points lost at 75% of rank, against no loss at half rank on the MLP. ResNet's conv weights are less low-rank.
+
+From here on, every ResNet-20 experiment includes recalibration, so the interaction grid measures compression and not stale batch-norm statistics.
 
 Raw numbers: [results/sweep_cifar.json](results/sweep_cifar.json).
 

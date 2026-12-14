@@ -2,10 +2,13 @@
 
 SVD keeps the same fraction of each conv's maximum rank (its output channels), because the
 layers are 16, 32 and 64 channels wide and one fixed rank would mean different things.
-No fine-tuning and no batch-norm recalibration. Validation only; the test set is not used.
+No fine-tuning. Each model is also scored after batch-norm recalibration on the calibration set,
+augmented the way training images were (recalibrating on plain images cost the original model 0.8 points).
+Validation only; the test set is not used.
 
 Usage: python sweep_cifar.py  (needs resnet20.pt)  ->  results/sweep_cifar.json, assets/cifar_sweep.png
 """
+import copy
 import json
 from pathlib import Path
 
@@ -14,7 +17,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import torch
 
-from cifar import ResNet20, load_splits
+from cifar import ResNet20, augment, load_splits, recalibrate_bn
 from compress import compress, count_params, saves_space
 from mnist import DEVICE, accuracy, seed_everything
 from quantize import quantize
@@ -40,7 +43,8 @@ def measure(name, model, data, **extra):
     row = {"name": name, **extra, "val_acc": accuracy(model, x_val, y_val, batch=1000),
            "params": count_params(model), "file_kb": file_bytes(model) / 1024,
            "gpu_ms_1000": gpu_ms_per_batch(model, x_val[:1000]), "cpu_us_1": cpu_us_per_image(model, x_val)}
-    print(f"{name:18s} val {row['val_acc']:.4f}  params {row['params']:7d}  file {row['file_kb']:7.1f} KB  "
+    row["val_acc_recal"] = accuracy(recalibrate_bn(copy.deepcopy(model), data["calib_aug"]), x_val, y_val, batch=1000)
+    print(f"{name:18s} val {row['val_acc']:.4f}  recal {row['val_acc_recal']:.4f}  params {row['params']:7d}  file {row['file_kb']:7.1f} KB  "
           f"gpu {row['gpu_ms_1000']:.2f} ms/1000  cpu {row['cpu_us_1']:.0f} us/img", flush=True)
     return row
 
@@ -61,6 +65,10 @@ def plot(rows, path):
             label="quantization (bits)")
     ax.plot([r["file_kb"] for r in unpacked], [r["val_acc"] * 100 for r in unpacked], "o", ms=7, mfc="white",
             mec="#f47230", mew=2, label="3 and 6 bits (not packed: int8-sized file)")
+    ax.plot([r["file_kb"] for r in svd], [r["val_acc_recal"] * 100 for r in svd], "-o", lw=2, ms=6, color="#00b894",
+            label="SVD + batch-norm recalibration")
+    ax.plot([r["file_kb"] for r in packed], [r["val_acc_recal"] * 100 for r in packed], "-o", lw=2, ms=6,
+            color="#f2a600", label="quantization + batch-norm recalibration")
     for r in svd + packed + unpacked:
         tag = f"{r['fraction']:.3g}" if r["kind"] == "svd" else f"int{r['bits']}"
         left = r.get("bits") == 6  # int6 sits on top of int8
@@ -72,7 +80,7 @@ def plot(rows, path):
     ax.grid(axis="y", color="#e5e5e5", lw=0.8)
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
-    ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.62, 0.9))
+    ax.legend(frameon=False, loc="lower right", fontsize=8)
     fig.tight_layout()
     fig.savefig(path)
 
@@ -80,6 +88,7 @@ def plot(rows, path):
 def main():
     seed_everything()
     data = load_splits()
+    data["calib_aug"] = augment(data["calib"][0])  # one fixed augmented copy, shared by every model
     model = ResNet20().to(DEVICE)
     model.load_state_dict(torch.load("resnet20.pt"))
 
