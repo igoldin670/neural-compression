@@ -25,5 +25,12 @@ On MNIST so far, losses add up when compression is mild and stop adding up when 
 
 - [x] 5-seed rerun of the existing experiments (validation and calibration only)
 - [x] Bit-packing for int4 and int2
-- [ ] Package and single config file
-- [ ] Slurm job-array script for Amarel
+- [ ] Slurm job-array script for Amarel (needs `sinfo` output)
+- [x] Package and single config file: folded into Phase 1, generalizing only what CIFAR needs
+
+## Phase 1 checklist
+
+- [x] ResNet-20 baseline on CIFAR-10 (92.22% validation, seed 0)
+- [ ] SVD and quantization for conv layers
+- [ ] Per-layer profiles and pairwise interaction grid
+- [ ] Multi-seed check

@@ -27,7 +27,8 @@
 - [x] Loss-based per-layer selection
 - [x] Weight quantization (int8 down to int2), alone and on top of SVD
 - [x] Rerun across 5 training seeds
-- [ ] Next: see [ROADMAP.md](ROADMAP.md) (CIFAR-10 ResNet-20, explaining interactions, a pair-aware selector)
+- [x] Phase 1: ResNet-20 baseline on CIFAR-10
+- [ ] Next: see [ROADMAP.md](ROADMAP.md) (conv-layer compression, interaction grid on ResNet-20, explaining interactions, a pair-aware selector)
 
 ## Baseline model
 
@@ -216,6 +217,25 @@ All the results above come from one trained model (seed 0). [multi_seed.py](mult
 
 Raw numbers: [results/seeds/](results/seeds/).
 
+## Phase 1: CIFAR-10 with ResNet-20
+
+The MNIST results come from a tiny 3-layer network. Phase 1 checks whether they hold on a real image model. [cifar.py](cifar.py) has the data and a ResNet-20 I wrote from the original ResNet paper's CIFAR design: 3 stages of 3 residual blocks with 16, 32 and 64 channels, and shortcuts with no weights (option A). It has **269,722 parameters**, almost the same as the MLP.
+
+**Setup:**
+- **Split:** the 50,000 training images become 40,000 train, 5,000 calibration and 5,000 validation, with a fixed seed. The 10,000 test images are not used yet.
+- **Training:** SGD with Nesterov momentum 0.9, learning rate 0.1 decayed along a cosine curve to 0, weight decay 5e-4, batch 128, 160 epochs. Random crops and flips, done on the GPU.
+- **Which weights are kept:** the final epoch, not the best one. Picking the best epoch on validation would make the validation numbers used later look slightly better than they are.
+
+![Validation accuracy rises from 51% to 92.22% over 160 epochs, while training loss falls to 0.019.](assets/cifar_training.png)
+
+**Result (seed 0):** **92.22% validation accuracy** after 160 epochs, in 15.2 minutes on the RTX 3060 Laptop GPU. The best epoch was 92.30% (epoch 152), so keeping the last one cost under 0.1 points. Training loss ended at 0.019, so the model fits its training images almost perfectly.
+
+**Repeatability:** two 2-epoch runs with the same seed gave identical weights. I haven't repeated the full 160-epoch run.
+
+For context only: the ResNet paper reports 91.25% *test* accuracy for ResNet-20, trained on 45,000 images with a different schedule. My number is validation accuracy, so the two aren't directly comparable.
+
+[Training log](results/train_cifar.json)
+
 ## Run it
 
 Needs an NVIDIA GPU with CUDA 13.2 drivers (CPU also works, slower).
@@ -233,5 +253,6 @@ python per_layer.py
 python per_layer_loss.py
 python quantize.py
 python multi_seed.py   # about 1 min, retrains seeds 0-4 into models/
+python train_cifar.py  # about 15 min on an RTX 3060 Laptop GPU
 pytest -q
 ```

@@ -1,0 +1,26 @@
+import torch
+
+from cifar import SPLIT_SIZES, ResNet20, augment
+from compress import count_params
+from mnist import split_indices
+
+
+def test_split_is_disjoint_and_covers_50k():
+    s = split_indices(50_000, SPLIT_SIZES)
+    assert {k: len(v) for k, v in s.items()} == SPLIT_SIZES
+    assert len(torch.cat(list(s.values())).unique()) == 50_000
+
+
+def test_resnet20_size_and_output():
+    model = ResNet20()
+    assert count_params(model) == 269_722  # option A (no shortcut weights); option B with 1x1 shortcuts is 272,474
+    assert model(torch.zeros(2, 3, 32, 32)).shape == (2, 10)
+
+
+def test_augment_keeps_shape_and_only_moves_pixels():
+    torch.manual_seed(0)
+    x = torch.randn(8, 3, 32, 32)
+    out = augment(x)
+    assert out.shape == x.shape
+    # Every output pixel is either a copied input value or padding zero.
+    assert torch.isin(out[out != 0], x).all()
