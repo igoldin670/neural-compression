@@ -10,12 +10,15 @@
 
 **First result:** compressing layers 1 and 2 to rank 32 keeps **97.67% test accuracy** (original: **98.13%**) with **80% fewer parameters** and a file 5× smaller. It is faster on the GPU, but **slower on the CPU** at batch size 1.
 
+**Interaction result:** when each layer alone costs under half a point, compressing both costs about what the two losses add up to (within ±0.3 points). Clear interactions show up only when one layer is compressed hard, and they go **both ways**: worse than additive when layer 2 is at rank 8, better than additive when layer 1 is at rank 8.
+
 ## Roadmap
 
 - [x] Environment check
 - [x] Train a small MLP on MNIST (train / calibration / validation split, fixed seeds)
 - [x] SVD rank truncation and layer replacement for linear layers
 - [x] Compare ranks: accuracy, parameters, file size, inference speed
+- [x] Interaction test: are two layers' losses additive?
 - [ ] Later: quantization, automatic per-layer selection, CIFAR-10
 
 ## Baseline model
@@ -72,6 +75,30 @@ Layers 1 and 2 are compressed to the same rank r. Layer 3 (256 → 10) is left a
 
 **Measurement notes:** GPU time is the average of 100 batches of 5,000 images after 10 warm-up batches. CPU time is the median of 3,000 single-image calls with PyTorch's default 14 threads. Validation differences under about 0.3 points are within noise for 5,000 images. Raw numbers: [results/sweep.json](results/sweep.json).
 
+## Interaction test
+
+**Question:** when I compress layers 1 and 2 together, is the accuracy drop bigger than the two separate drops added up?
+
+For every pair of ranks (r1, r2), interaction = drop(both) − drop(layer 1 alone) − drop(layer 2 alone), in percentage points. Positive means worse than additive. Every model is scored on the same images, so I resampled those images 1,000 times to get a 95% interval for each cell (bootstrap). The grid was measured on the **calibration** set and repeated on **validation** as a check. The test set was not used.
+
+![Two heatmaps of the interaction, calibration and validation. Nearly every cell is close to zero. Strong red cells sit in the layer-2-rank-8 column; strong blue cells sit in the layer-1-rank-8 row.](assets/interaction.png)
+
+**Findings (each one significant on both sets unless noted):**
+
+| Where | Interaction (calibration / validation) | Meaning |
+| --- | --- | --- |
+| Layer 2 at rank 8, layer 1 at rank 16, 24 or 32 | +3.3 / +4.3, +1.2 / +0.7, +0.9 / +0.4 | **Worse than additive.** Moderate damage to layer 1 is amplified when layer 2 is also crushed. |
+| Layer 1 at rank 8, layer 2 at rank 16 or 24 | −3.5 / −3.0, −1.6 / −1.5 | **Better than additive.** With layer 1 at rank 8 (about 37 points lost), also compressing layer 2 *improved* accuracy by 3.4 points on calibration. I haven't investigated why. |
+| Layer 1 at 16, layer 2 at 24 | −0.7 / −0.5 | Slightly better than additive. |
+| Both layers at modest ranks (r1 ≥ 32, r2 ≥ 16): 24 cells | average +0.11 / +0.06 | **Close to additive.** Almost every cell is slightly positive, but no single cell is clearly different from 0 on both sets. |
+
+**Caveats:**
+- **Some hits are flukes.** With 49 cells per set and 95% intervals, about 2–3 cells per set will look significant by chance. Four small calibration hits (+0.1 to +0.3) did not repeat on validation, so I don't count them.
+- **The 24 cells share data.** They use the same original model and the same single-layer runs, so the near-universal positive sign is not 24 independent pieces of evidence.
+- **The scope is narrow:** one trained model, one seed, two layers, and MNIST.
+
+Raw numbers with intervals: [results/interaction.json](results/interaction.json).
+
 ## Run it
 
 Needs an NVIDIA GPU with CUDA 13.2 drivers (CPU also works, slower).
@@ -84,5 +111,6 @@ pip install matplotlib pytest
 python check_env.py
 python train.py      # about 10 s on an RTX 3060
 python sweep.py      # about 1 min, uses model.pt from train.py
+python interaction.py  # about 30 s
 pytest -q
 ```
