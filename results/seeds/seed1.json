@@ -1,0 +1,125 @@
+{
+  "seed": 1,
+  "val_acc": 0.9782,
+  "svd_val_acc": {
+    "8": 0.6596,
+    "16": 0.9022,
+    "32": 0.9718,
+    "64": 0.9766,
+    "96": 0.978,
+    "120": 0.9784
+  },
+  "quant_val_acc": {
+    "8": 0.9784,
+    "6": 0.9792,
+    "4": 0.9772,
+    "3": 0.9714,
+    "2": 0.5356
+  },
+  "interaction": {
+    "calibration": {
+      "mild_mean": 0.05666828155517578,
+      "mild_positive": 15,
+      "mild_n": 24,
+      "sig_worse": 5,
+      "sig_better": 1,
+      "cell_16_8": 3.0200119018554688,
+      "cell_8_16": 0.05999755859375
+    },
+    "validation": {
+      "mild_mean": -0.01749579111735026,
+      "mild_positive": 7,
+      "mild_n": 24,
+      "sig_worse": 5,
+      "sig_better": 4,
+      "cell_16_8": 2.420013427734375,
+      "cell_8_16": -0.459991455078125
+    }
+  },
+  "selector": [
+    {
+      "uniform_rank": 8,
+      "ranks": [
+        8,
+        8,
+        null
+      ],
+      "same_as_uniform": true,
+      "val_diff": 0.0,
+      "val_diff_ci95": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "uniform_rank": 16,
+      "ranks": [
+        20,
+        8,
+        8
+      ],
+      "same_as_uniform": false,
+      "val_diff": -7.240003347396851,
+      "val_diff_ci95": [
+        -8.38000202178955,
+        -6.059998512268066
+      ]
+    },
+    {
+      "uniform_rank": 24,
+      "ranks": [
+        24,
+        24,
+        null
+      ],
+      "same_as_uniform": true,
+      "val_diff": 0.0,
+      "val_diff_ci95": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "uniform_rank": 32,
+      "ranks": [
+        32,
+        32,
+        null
+      ],
+      "same_as_uniform": true,
+      "val_diff": 0.0,
+      "val_diff_ci95": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "uniform_rank": 48,
+      "ranks": [
+        48,
+        48,
+        null
+      ],
+      "same_as_uniform": true,
+      "val_diff": 0.0,
+      "val_diff_ci95": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "uniform_rank": 64,
+      "ranks": [
+        64,
+        48,
+        null
+      ],
+      "same_as_uniform": false,
+      "val_diff": 0.09999871253967285,
+      "val_diff_ci95": [
+        0.0,
+        0.2200007438659668
+      ]
+    }
+  ]
+}

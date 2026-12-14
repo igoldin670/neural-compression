@@ -9,14 +9,15 @@ from pathlib import Path
 import torch
 from torch import nn
 
-from mnist import DEVICE, accuracy, load_splits, make_mlp, seed_everything
+from mnist import DEVICE, SEED, accuracy, load_splits, make_mlp, seed_everything
 
 EPOCHS, BATCH, LR = 15, 128, 1e-3
 
 
-def main():
-    seed_everything()
-    data = load_splits()
+def main(seed=SEED, out="model.pt", log_path="results/train.json", data=None):
+    """seed changes initial weights and shuffling only; the data split stays fixed."""
+    seed_everything(seed)
+    data = data or load_splits()
     x, y = data["train"]
     model = make_mlp().to(DEVICE)
     opt = torch.optim.Adam(model.parameters(), lr=LR)
@@ -39,12 +40,12 @@ def main():
             best_acc, best_state = val_acc, {k: v.clone() for k, v in model.state_dict().items()}
 
     model.load_state_dict(best_state)
-    torch.save(best_state, "model.pt")
+    torch.save(best_state, out)
     best_epoch = max(log, key=lambda r: r["val_acc"])["epoch"]
     print(f"kept epoch {best_epoch}, val acc {best_acc:.4f}, {time.time() - t0:.1f}s")
-    Path("results").mkdir(exist_ok=True)
-    Path("results/train.json").write_text(json.dumps(
-        {"epochs": EPOCHS, "batch": BATCH, "lr": LR, "best_epoch": best_epoch,
+    Path(log_path).parent.mkdir(parents=True, exist_ok=True)
+    Path(log_path).write_text(json.dumps(
+        {"seed": seed, "epochs": EPOCHS, "batch": BATCH, "lr": LR, "best_epoch": best_epoch,
          "best_val_acc": best_acc, "log": log}, indent=2))
 
 

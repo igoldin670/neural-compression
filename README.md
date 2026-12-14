@@ -10,11 +10,11 @@
 
 **First result:** compressing layers 1 and 2 to rank 32 keeps **97.67% test accuracy** (original: **98.13%**) with **80% fewer parameters** and a file 5× smaller. It is faster on the GPU, but **slower on the CPU** at batch size 1.
 
-**Interaction result:** when each layer alone costs under half a point, compressing both costs about what the two losses add up to (within ±0.3 points). Clear interactions show up only when one layer is compressed hard, and they go **both ways**: worse than additive when layer 2 is at rank 8, better than additive when layer 1 is at rank 8.
+**Interaction result:** when each layer alone costs under half a point, compressing both costs about what the two losses add up to (within ±0.3 points). Clear interactions show up only when one layer is compressed hard, and they go **both ways**: worse than additive when layer 2 is at rank 8, better than additive when layer 1 is at rank 8. Across 5 training seeds, the worse-than-additive cell (layer 1 at 16, layer 2 at 8) was positive every time (+1.0 to +7.3 points). The better-than-additive one appeared in only 3 of 5 seeds. [Across seeds](#across-5-training-seeds)
 
-**Per-layer selection result:** choosing a rank for each layer **did not beat** uniform compression on accuracy at the same parameter budget. At the two largest budgets it found models **11% and 16% smaller** with the same validation accuracy, within ±0.2 points. A second selector that profiles layers by **loss** instead of accuracy picked **the same ranks as uniform** at 5 of 6 budgets. For this network, uniform rank is already close to the best this method can find.
+**Per-layer selection result:** choosing a rank for each layer **did not beat** uniform compression on accuracy at the same parameter budget. At the two largest budgets it found models **11% and 16% smaller** with the same validation accuracy, within ±0.2 points. A second selector that profiles layers by **loss** instead of accuracy picked **the same ranks as uniform** at 5 of 6 budgets. For this network, uniform rank is already close to the best this method can find. Across 5 seeds, the selector was never clearly better than uniform, and was clearly worse twice, both times at the r=16 budget.
 
-**Quantization result:** 4-bit weights keep **98.08% test accuracy** (original: 98.13%). SVD rank 32 plus 8-bit weights gives a **59.6 KB** file, 18× smaller than the original, with 97.30% validation accuracy. Neither version runs faster, because my layer converts the weights back to float on every call.
+**Quantization result:** 4-bit weights keep **98.08% test accuracy** (original: 98.13%). Across 5 seeds, int4 costs 0.05 validation points on average. SVD rank 32 plus 8-bit weights gives a **59.6 KB** file, 18× smaller than the original, with 97.30% validation accuracy. Neither version runs faster, because my layer converts the weights back to float on every call.
 
 ## Roadmap
 
@@ -26,7 +26,8 @@
 - [x] Automatic per-layer rank selection vs uniform, at equal size
 - [x] Loss-based per-layer selection
 - [x] Weight quantization (int8 down to int2), alone and on top of SVD
-- [ ] Later: CIFAR-10
+- [x] Rerun across 5 training seeds
+- [ ] Next: see [ROADMAP.md](ROADMAP.md) (CIFAR-10 ResNet-20, explaining interactions, a pair-aware selector)
 
 ## Baseline model
 
@@ -97,7 +98,7 @@ For every pair of ranks (r1, r2), interaction = drop(both) − drop(layer 1 alon
 | Layer 2 at rank 8, layer 1 at rank 16, 24 or 32 | +3.3 / +4.3, +1.2 / +0.7, +0.9 / +0.4 | **Worse than additive.** Moderate damage to layer 1 is amplified when layer 2 is also crushed. |
 | Layer 1 at rank 8, layer 2 at rank 16 or 24 | −3.5 / −3.0, −1.6 / −1.5 | **Better than additive.** With layer 1 at rank 8 (about 37 points lost), also compressing layer 2 *improved* accuracy by 3.4 points on calibration. I haven't investigated why. |
 | Layer 1 at 16, layer 2 at 24 | −0.7 / −0.5 | Slightly better than additive. |
-| Both layers at modest ranks (r1 ≥ 32, r2 ≥ 16): 24 cells | average +0.11 / +0.06 | **Close to additive.** Almost every cell is slightly positive, but no single cell is clearly different from 0 on both sets. |
+| Both layers at modest ranks (r1 ≥ 32, r2 ≥ 16): 24 cells | average +0.11 / +0.06 | **Close to additive.** Almost every cell is slightly positive, but no single cell is clearly different from 0 on both sets. Across 5 seeds this average ranges from −0.06 to +0.11, so the positive lean was specific to this seed. |
 
 **Caveats:**
 - **Some hits are flukes.** With 49 cells per set and 95% intervals, about 2–3 cells per set will look significant by chance. Four small calibration hits (+0.1 to +0.3) did not repeat on validation, so I don't count them.
@@ -154,7 +155,7 @@ Accuracy only changes when an image flips from right to wrong, so the accuracy p
 - **The additive prediction is now accurate at modest compression,** within about 15% from r=24 up. It's still too optimistic under heavy compression: +1.94 predicted against +2.71 actual at r=8. That matches the large interactions found earlier.
 - **The loss profile is smooth.** Going up in rank almost always lowers loss. The exceptions are ranks 1–3, where the model is already broken, and changes around 0.0001.
 
-**Conclusion so far:** for this MLP, giving layers 1 and 2 the same rank is close to the best a sum-of-losses selector finds. Per-layer selection only helped at one budget (r=16), and that gain isn't statistically clear: +0.84 [−0.14, +1.80].
+**Conclusion so far:** for this MLP, giving layers 1 and 2 the same rank is close to the best a sum-of-losses selector finds. Per-layer selection only helped at one budget (r=16), and that gain isn't statistically clear: +0.84 [−0.14, +1.80]. **It reversed across seeds:** the selector made the same choice (20, 8, 8) in all 5 seeds and averaged −2.43 points, including −7.24 and −4.80.
 
 Raw numbers: [results/per_layer_loss.json](results/per_layer_loss.json).
 
@@ -184,6 +185,36 @@ Raw numbers: [results/per_layer_loss.json](results/per_layer_loss.json).
 
 Raw numbers: [results/quantize.json](results/quantize.json).
 
+## Across 5 training seeds
+
+All the results above come from one trained model (seed 0). [multi_seed.py](multi_seed.py) retrains with seeds 0–4 and reruns the rank sweep, quantization, interaction grid and loss-based selector. Only the starting weights and shuffle order change; the data split is the same for every seed. **Calibration and validation only: the test set is not used.** Seed 0 reproduces the original weights exactly. All 5 seeds take about 1 minute.
+
+![Interaction across 5 seeds. The average over modest ranks stays near zero. The layer-1 rank 16 with layer-2 rank 8 cell is positive in every seed. The layer-1 rank 8 with layer-2 rank 16 cell is negative in 3 seeds and near zero in 2.](assets/seeds.png)
+
+**Validation accuracy, mean ± standard deviation over 5 seeds**
+
+| Model | Seed 0 alone | 5 seeds |
+| --- | ---: | ---: |
+| Original | 97.80% | 97.82 ± 0.06% |
+| SVD r=64 | 97.84% | 97.75 ± 0.10% |
+| SVD r=32 | 97.32% | 97.19 ± 0.13% |
+| SVD r=16 | 88.32% | 89.35 ± 1.25% |
+| int4 | 97.92% | 97.77 ± 0.10% |
+| int3 | 97.04% | 97.17 ± 0.17% |
+| int2 | 38.52% | 44.02 ± 12.34% |
+
+**What held up**
+- **Mild compression adds up.** The average interaction over the 24 modest-rank cells stayed between −0.06 and +0.11 points in every seed, on both sets.
+- **Layer 2 at rank 8 makes things worse than additive.** The cell with layer 1 at 16 and layer 2 at 8 was positive in all 10 measurements (5 seeds × 2 sets), from +1.0 to +7.3 points.
+- **Uniform rank is hard to beat.** Over 30 seed × budget comparisons, the loss-based selector was never clearly better than uniform.
+
+**What didn't hold up**
+- **Seed 0's int4 "gain" was luck.** On average int4 costs 0.05 points, not +0.12.
+- **The better-than-additive cell isn't reliable.** With layer 1 at 8 and layer 2 at 16, it was −1.5 to −3.5 points in 3 seeds and within ±0.5 in the other 2.
+- **The selector's r=16 result flips.** At that budget it always picks layer ranks (20, 8, 8), and validation accuracy versus uniform was +0.84, −7.24, −4.80, −0.80 and −0.14. The two big losses are clearly worse than uniform. Those ranks put layers 2 and 3 at rank 8, where the cell above shows the losses stop adding up, so the additive prediction underestimates the damage. **This is the failure the roadmap's pair-aware selector is meant to fix.**
+
+Raw numbers: [results/seeds/](results/seeds/).
+
 ## Run it
 
 Needs an NVIDIA GPU with CUDA 13.2 drivers (CPU also works, slower).
@@ -200,5 +231,6 @@ python interaction.py
 python per_layer.py
 python per_layer_loss.py
 python quantize.py
+python multi_seed.py   # about 1 min, retrains seeds 0-4 into models/
 pytest -q
 ```
