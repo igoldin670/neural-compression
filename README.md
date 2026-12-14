@@ -12,7 +12,7 @@
 
 **Interaction result:** when each layer alone costs under half a point, compressing both costs about what the two losses add up to (within ±0.3 points). Clear interactions show up only when one layer is compressed hard, and they go **both ways**: worse than additive when layer 2 is at rank 8, better than additive when layer 1 is at rank 8.
 
-**Per-layer selection result:** choosing a rank for each layer **did not beat** uniform compression on accuracy at the same parameter budget. At the two largest budgets it found models **11% and 16% smaller** with the same validation accuracy, within ±0.2 points.
+**Per-layer selection result:** choosing a rank for each layer **did not beat** uniform compression on accuracy at the same parameter budget. At the two largest budgets it found models **11% and 16% smaller** with the same validation accuracy, within ±0.2 points. A second selector that profiles layers by **loss** instead of accuracy picked **the same ranks as uniform** at 5 of 6 budgets. For this network, uniform rank is already close to the best this method can find.
 
 ## Roadmap
 
@@ -22,6 +22,7 @@
 - [x] Compare ranks: accuracy, parameters, file size, inference speed
 - [x] Interaction test: are two layers' losses additive?
 - [x] Automatic per-layer rank selection vs uniform, at equal size
+- [x] Loss-based per-layer selection
 - [ ] Later: quantization, CIFAR-10
 
 ## Baseline model
@@ -129,6 +130,31 @@ Raw numbers with intervals: [results/interaction.json](results/interaction.json)
 
 **Note on the test set:** I have now seen these test numbers. Any change to the selector should be judged on validation only. Otherwise the test set stops being an honest final check.
 
+## Loss-based selection
+
+Accuracy only changes when an image flips from right to wrong, so the accuracy profile above was mostly noise once each drop was small. [per_layer_loss.py](per_layer_loss.py) profiles each layer by its **cross-entropy loss increase** on calibration instead. The search and budgets are the same as before. Comparisons are on validation only: the test set was already used once for selection, so it isn't touched here.
+
+![Validation accuracy difference from uniform for both selectors at six budgets. The loss-profiled selector sits exactly on zero everywhere except r=16, where both selectors chose the same ranks.](assets/per_layer_loss.png)
+
+| Budget | Accuracy-profiled ranks | Loss-profiled ranks | Calibration loss increase, predicted → actual |
+| --- | --- | --- | --- |
+| r=8 | 8, 8, full | 8, 8, full | +1.94 → +2.71 |
+| r=16 | 20, 8, 8 | 20, 8, 8 | +0.288 → +0.411 |
+| r=24 | 24, 24, full | 24, 24, full | +0.0448 → +0.0506 |
+| r=32 | 40, 12, full | **32, 32, full** (= uniform) | +0.0206 → +0.0208 |
+| r=48 | 48, 32, full | **48, 48, full** (= uniform) | +0.0067 → +0.0074 |
+| r=64 | 64, 32, full | **64, 64, full** (= uniform) | +0.0036 → +0.0031 |
+
+**What changed:**
+- **The r=32 loss is gone.** The loss profile shows layer 2 at rank 12 costs about 9× more than at rank 32 (+0.029 vs +0.003). The accuracy profile couldn't see that difference through the noise.
+- **The size savings are gone too.** The accuracy profile said layer 2 at rank 32 was *better* than uncompressed (−0.12 points), so the old selector stopped there and left budget unused. The loss profile shows rank 64 is still slightly better than rank 32. That tiny gain isn't visible in accuracy, so the old "savings" came from noise.
+- **The additive prediction is now accurate at modest compression,** within about 10% from r=24 up. It's still too optimistic under heavy compression: +1.94 predicted against +2.71 actual at r=8. That matches the large interactions found earlier.
+- **The loss profile is smooth.** Going up in rank almost always lowers loss. The exceptions are ranks 1–3, where the model is already broken, and changes around 0.0001.
+
+**Conclusion so far:** for this MLP, giving layers 1 and 2 the same rank is close to the best a sum-of-losses selector finds. Per-layer selection only helped at one budget (r=16), and that gain isn't statistically clear: +0.84 [−0.14, +1.80].
+
+Raw numbers: [results/per_layer_loss.json](results/per_layer_loss.json).
+
 ## Run it
 
 Needs an NVIDIA GPU with CUDA 13.2 drivers (CPU also works, slower).
@@ -143,5 +169,6 @@ python train.py      # about 10 s on an RTX 3060
 python sweep.py      # about 1 min, uses model.pt from train.py
 python interaction.py
 python per_layer.py
+python per_layer_loss.py
 pytest -q
 ```
