@@ -46,3 +46,17 @@ def test_evaluate_matches_accuracy_and_cross_entropy():
     assert abs(acc - accuracy(model, x, y) * 100) < 1e-9
     with torch.no_grad():
         assert abs(loss - F.cross_entropy(model(x), y).item()) < 1e-5
+
+
+def test_grid_terms_are_zero_when_additive_and_signed_when_not():
+    from grid_cifar import terms
+    ones = torch.ones(4, dtype=torch.bool)
+    l0 = torch.tensor([0.1, 0.2, 0.3, 0.4])
+    base = (ones, l0)
+    a = (torch.tensor([0, 1, 1, 1], dtype=torch.bool), l0 + 1.0)  # drops 25 points
+    b = (torch.tensor([1, 0, 1, 1], dtype=torch.bool), l0 + 2.0)  # drops 25 points
+    additive = terms(base, a, b, (torch.tensor([0, 0, 1, 1], dtype=torch.bool), l0 + 3.0))
+    assert abs(additive["interaction"]) < 1e-6 and abs(additive["loss_interaction"]) < 1e-6
+    worse = terms(base, a, b, (torch.tensor([0, 0, 0, 1], dtype=torch.bool), l0 + 4.0))
+    assert abs(worse["interaction"] - 25) < 1e-4 and abs(worse["loss_interaction"] - 1.0) < 1e-6
+    assert abs(worse["drop_both"] - 75) < 1e-4

@@ -29,8 +29,8 @@
 - [x] Rerun across 5 training seeds
 - [x] Phase 1: ResNet-20 baseline on CIFAR-10
 - [x] Phase 1: SVD and quantization for conv layers, first ResNet-20 sweep
-- [x] Phase 1: batch-norm recalibration, per-layer profiles and a first additivity check on ResNet-20
-- [ ] Next: see [ROADMAP.md](ROADMAP.md) (pairwise interaction grid on ResNet-20, explaining interactions, a pair-aware selector)
+- [x] Phase 1: batch-norm recalibration, per-layer profiles, additivity check and the 153-pair interaction grid on ResNet-20
+- [ ] Next: see [ROADMAP.md](ROADMAP.md) (multi-seed check, explaining interactions, a pair-aware selector)
 
 ## Baseline model
 
@@ -310,6 +310,40 @@ This is one trained model (seed 0), and the uniform check has no confidence inte
 
 Raw numbers: [results/profile_cifar.json](results/profile_cifar.json).
 
+### Pairwise interaction grid
+
+[grid_cifar.py](grid_cifar.py) compresses every pair of the 18 convs together: 153 pairs, each conv at 25%, 37.5% or 50% of its rank, so 1,377 pair models. That's where the compounding showed up. Each model gets batch-norm recalibration, and for each pair:
+
+**interaction = drop(both) − drop(A alone) − drop(B alone)**
+
+It's measured on calibration and validation, with a 95% bootstrap interval for each cell. The run takes 15.7 minutes on the 3060, and a second run gave identical numbers for all 1,377 cells.
+
+![Three 18 by 18 heatmaps of pairwise interaction. At 25% of rank, a red cluster sits in the last stage: block 7 conv1 with block 8 conv1 is the darkest cell, at plus 9 points. At 37.5% the colors are faint, and at 50% almost flat.](assets/cifar_grid.png)
+
+- **Strong interactions are rare and concentrated.** The largest is block 7 conv1 × block 8 conv1, both at 25% of rank: compressing both costs **9.0 points more** than the two separate costs added (7.5 on validation). The next ones also pair layers from the last stage, mostly involving block 6 conv2, block 7 conv1 and block 8 conv1. Those are the layers that are already the most sensitive alone.
+- **36 cells are significantly worse than additive on both image sets.** If every interaction were zero, about 1 would be by chance. Only 1 cell is significantly *better* than additive on both, which is about what chance gives.
+- **Most of the grid is noise in accuracy.** For the 1,332 cells under 1 point, calibration and validation agree at only r = 0.26.
+
+![Calibration against validation for every cell. Accuracy interactions agree at r = 0.69, with most cells in a noisy blob around zero. Loss interactions agree at r = 0.91.](assets/cifar_grid_noise.png)
+
+**Loss is the better measure here.** Loss interactions replicate at r = 0.91, against 0.69 for accuracy. Accuracy only changes when an image crosses the decision boundary, while loss moves with every image.
+
+**Do pairs explain the compounding?** If interactions stop at pairs, the loss increase with every conv compressed should be: the sum of 18 single increases, plus the sum of 153 pairwise interactions.
+
+| Every conv at | Measured loss increase | Singles only | Singles + pairs |
+| --- | ---: | ---: | ---: |
+| 50% of rank | 0.533 (val 0.580) | 0.324 (0.342) | **0.484** (0.549) |
+| 37.5% | 1.424 (val 1.435) | 0.676 (0.690) | **1.418** (1.471) |
+| 25% | 2.972 (val 2.964) | 1.488 (1.480) | 4.465 (4.787) |
+
+- **At 37.5–50% of rank, pairs explain the compounding.** Adding the pair terms closes 77–100% of the gap that the singles left, on both image sets.
+- **At 25%, pairs overshoot by half.** Terms involving three or more layers pull the total back down. Heavy damage saturates: a model can only get so wrong.
+- **The same check in accuracy is useless.** The 153-pair sum predicts −18.4 at 50% of rank on calibration and +4.7 on validation. Each single-layer drop appears in 17 pairs, so its measurement noise is counted 17 times.
+
+**What this means for Phase 3:** a selector can't assume the losses add up below about 50% of rank. Pair terms in loss are measurable, they replicate, and they explain the gap. A few pairs in the last stage carry most of it.
+
+This is still one trained model (seed 0). Raw numbers: [results/grid_cifar.json](results/grid_cifar.json).
+
 Raw numbers: [results/sweep_cifar.json](results/sweep_cifar.json).
 
 ## Run it
@@ -332,5 +366,6 @@ python multi_seed.py   # about 1 min, retrains seeds 0-4 into models/
 python train_cifar.py  # about 15 min on an RTX 3060 Laptop GPU
 python sweep_cifar.py  # about 3 min, uses resnet20.pt
 python profile_cifar.py  # about 75 s
+python grid_cifar.py  # about 16 min
 pytest -q
 ```
