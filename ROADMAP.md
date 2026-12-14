@@ -24,6 +24,6 @@ On MNIST so far, losses add up when compression is mild and stop adding up when 
 ## Phase 0 checklist
 
 - [x] 5-seed rerun of the existing experiments (validation and calibration only)
-- [ ] Bit-packing for int4 and int2
+- [x] Bit-packing for int4 and int2
 - [ ] Package and single config file
 - [ ] Slurm job-array script for Amarel

@@ -1,7 +1,7 @@
 """Weight quantization: store each Linear weight as small integers plus one scale per output row.
 
     scale = max(|row|) / (2^(bits-1) - 1)        e.g. /127 for 8 bits
-    q     = round(w / scale)                     stored as int8
+    q     = round(w / scale)                     packed: 2 values per byte at 4 bits, 4 at 2 bits
     w    ~= q * scale                            at inference
 
 Usage: python quantize.py  (needs model.pt)  ->  results/quantize.json
@@ -31,17 +31,40 @@ def quantize_tensor(w, bits):
     return q, scale
 
 
+def _layout(bits):
+    """Bits per slot, values per byte, offset that makes values unsigned."""
+    slot = bits if 8 % bits == 0 else 8  # shortcut: 3- and 6-bit values take a whole byte; pack across bytes if they matter
+    return slot, 8 // slot, 2 ** (bits - 1) - 1
+
+
+def pack(q, bits):
+    """int8 values in [-qmax, qmax] -> flat uint8 bytes, 8 // slot values per byte."""
+    slot, k, qmax = _layout(bits)
+    u = (q.flatten().to(torch.int32) + qmax)                       # now 0 .. 2*qmax, fits in `slot` bits
+    u = torch.cat([u, u.new_zeros((-len(u)) % k)]).view(-1, k)     # pad so every byte is full
+    shifts = torch.arange(k, device=u.device, dtype=torch.int32) * slot
+    return (u << shifts).sum(1).to(torch.uint8)                    # byte = v0 | v1 << slot | ...
+
+
+def unpack(packed, bits, shape):
+    slot, k, qmax = _layout(bits)
+    shifts = torch.arange(k, device=packed.device, dtype=torch.int32) * slot
+    u = (packed.to(torch.int32)[:, None] >> shifts) & (2 ** slot - 1)
+    return (u.flatten()[:shape.numel()] - qmax).to(torch.int8).view(shape)
+
+
 class QuantLinear(nn.Module):
     def __init__(self, layer, bits):
         super().__init__()
         q, scale = quantize_tensor(layer.weight.detach(), bits)
-        self.bits = bits
-        self.register_buffer("q", q)
+        self.bits, self.shape = bits, q.shape
+        self.register_buffer("packed", pack(q, bits))               # what gets saved to disk
+        self.register_buffer("q", unpack(self.packed, bits, self.shape), persistent=False)  # unpacked once, like loading
         self.register_buffer("scale", scale)
         self.register_buffer("bias", None if layer.bias is None else layer.bias.detach().clone())
 
     def forward(self, x):
-        # shortcut: dequantizes every call, so no speedup; real int8 speed needs int8 matmul kernels.
+        # shortcut: dequantizes every call, so no speedup; real speed needs low-bit matmul kernels.
         return F.linear(x, self.q.float() * self.scale, self.bias)
 
 
