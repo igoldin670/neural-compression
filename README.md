@@ -148,7 +148,7 @@ Accuracy only changes when an image flips from right to wrong, so the accuracy p
 **What changed:**
 - **The r=32 loss is gone.** The loss profile shows layer 2 at rank 12 costs about 9× more than at rank 32 (+0.029 vs +0.003). The accuracy profile couldn't see that difference through the noise.
 - **The size savings are gone too.** The accuracy profile said layer 2 at rank 32 was *better* than uncompressed (−0.12 points), so the old selector stopped there and left budget unused. The loss profile shows rank 64 is still slightly better than rank 32. That tiny gain isn't visible in accuracy, so the old "savings" came from noise.
-- **The additive prediction is now accurate at modest compression,** within about 10% from r=24 up. It's still too optimistic under heavy compression: +1.94 predicted against +2.71 actual at r=8. That matches the large interactions found earlier.
+- **The additive prediction is now accurate at modest compression,** within about 15% from r=24 up. It's still too optimistic under heavy compression: +1.94 predicted against +2.71 actual at r=8. That matches the large interactions found earlier.
 - **The loss profile is smooth.** Going up in rank almost always lowers loss. The exceptions are ranks 1–3, where the model is already broken, and changes around 0.0001.
 
 **Conclusion so far:** for this MLP, giving layers 1 and 2 the same rank is close to the best a sum-of-losses selector finds. Per-layer selection only helped at one budget (r=16), and that gain isn't statistically clear: +0.84 [−0.14, +1.80].
