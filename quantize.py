@@ -1,0 +1,108 @@
+"""Weight quantization: store each Linear weight as small integers plus one scale per output row.
+
+    scale = max(|row|) / (2^(bits-1) - 1)        e.g. /127 for 8 bits
+    q     = round(w / scale)                     stored as int8
+    w    ~= q * scale                            at inference
+
+Usage: python quantize.py  (needs model.pt)  ->  results/quantize.json
+Bits are compared on validation; the test set is used once, for the original and the chosen bits.
+"""
+import copy
+import json
+from pathlib import Path
+
+import torch
+import torch.nn.functional as F
+from torch import nn
+
+from compress import compress
+from mnist import DEVICE, accuracy, load_splits, make_mlp, seed_everything
+from sweep import cpu_us_per_image, file_bytes, gpu_ms_per_batch
+
+BITS = [8, 6, 4, 3, 2]
+MAX_VAL_DROP = 0.005
+
+
+def quantize_tensor(w, bits):
+    """Symmetric per-row quantization. Returns (int8 values, float scale per row)."""
+    qmax = 2 ** (bits - 1) - 1
+    scale = w.abs().amax(dim=1, keepdim=True).clamp(min=1e-12) / qmax
+    q = (w / scale).round().clamp(-qmax, qmax).to(torch.int8)
+    return q, scale
+
+
+class QuantLinear(nn.Module):
+    def __init__(self, layer, bits):
+        super().__init__()
+        q, scale = quantize_tensor(layer.weight.detach(), bits)
+        self.bits = bits
+        self.register_buffer("q", q)
+        self.register_buffer("scale", scale)
+        self.register_buffer("bias", None if layer.bias is None else layer.bias.detach().clone())
+
+    def forward(self, x):
+        # shortcut: dequantizes every call, so no speedup; real int8 speed needs int8 matmul kernels.
+        return F.linear(x, self.q.float() * self.scale, self.bias)
+
+
+def quantize(model, bits):
+    """Copy of model with every nn.Linear (including SVD factor layers) replaced by QuantLinear."""
+    model = copy.deepcopy(model)
+    for parent in list(model.modules()):
+        for name, child in parent.named_children():
+            if isinstance(child, nn.Linear):
+                setattr(parent, name, QuantLinear(child, bits))
+    return model
+
+
+def packed_kb(model):
+    """Calculated size if each value took exactly `bits` bits (not what file_bytes measures)."""
+    total = 0.0
+    for m in model.modules():
+        if isinstance(m, QuantLinear):
+            total += m.q.numel() * m.bits / 8 + m.scale.numel() * 4 + (0 if m.bias is None else m.bias.numel() * 4)
+        elif isinstance(m, nn.Linear):
+            total += sum(p.numel() * 4 for p in m.parameters())
+    return total / 1024
+
+
+def measure(name, model, data):
+    x_val, _ = data["val"]
+    row = {"name": name, "val_acc": accuracy(model, *data["val"]),
+           "file_kb": file_bytes(model) / 1024, "packed_kb": packed_kb(model),
+           "gpu_ms_5000": gpu_ms_per_batch(model, x_val), "cpu_us_1": cpu_us_per_image(model, x_val)}
+    print(f"{name:16s} val {row['val_acc']:.4f}  file {row['file_kb']:7.1f} KB  packed {row['packed_kb']:7.1f} KB  "
+          f"gpu {row['gpu_ms_5000']:.3f} ms/5000  cpu {row['cpu_us_1']:.1f} us/img")
+    return row
+
+
+def main():
+    seed_everything()
+    data = load_splits()
+    model = make_mlp().to(DEVICE)
+    model.load_state_dict(torch.load("model.pt"))
+    svd32 = compress(model, {0: 32, 2: 32})
+
+    rows = [measure("original fp32", model, data)]
+    quantized = {b: quantize(model, b) for b in BITS}
+    rows += [measure(f"int{b}", quantized[b], data) for b in BITS]
+    rows.append(measure("svd r32 fp32", svd32, data))
+    rows.append(measure("svd r32 + int8", quantize(svd32, 8), data))
+
+    base = rows[0]["val_acc"]
+    ok = [b for b in BITS if rows[1 + BITS.index(b)]["val_acc"] >= base - MAX_VAL_DROP]
+    chosen = min(ok) if ok else None
+
+    # The only place the test set is touched.
+    test = {"original fp32": accuracy(model, *data["test"])}
+    if chosen:
+        test[f"int{chosen}"] = accuracy(quantized[chosen], *data["test"])
+    print("chosen on validation:", f"int{chosen}" if chosen else "none")
+    print("test accuracy:", {k: round(v, 4) for k, v in test.items()})
+
+    Path("results/quantize.json").write_text(json.dumps(
+        {"max_val_drop": MAX_VAL_DROP, "rows": rows, "chosen_bits": chosen, "test_acc": test}, indent=2))
+
+
+if __name__ == "__main__":
+    main()

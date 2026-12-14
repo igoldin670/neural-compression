@@ -14,6 +14,8 @@
 
 **Per-layer selection result:** choosing a rank for each layer **did not beat** uniform compression on accuracy at the same parameter budget. At the two largest budgets it found models **11% and 16% smaller** with the same validation accuracy, within ±0.2 points. A second selector that profiles layers by **loss** instead of accuracy picked **the same ranks as uniform** at 5 of 6 budgets. For this network, uniform rank is already close to the best this method can find.
 
+**Quantization result:** 4-bit weights keep **98.08% test accuracy** (original: 98.13%). SVD rank 32 plus 8-bit weights gives a **59.6 KB** file, 18× smaller than the original, with 97.30% validation accuracy. Neither version runs faster, because my layer converts the weights back to float on every call.
+
 ## Roadmap
 
 - [x] Environment check
@@ -23,7 +25,8 @@
 - [x] Interaction test: are two layers' losses additive?
 - [x] Automatic per-layer rank selection vs uniform, at equal size
 - [x] Loss-based per-layer selection
-- [ ] Later: quantization, CIFAR-10
+- [x] Weight quantization (int8 down to int2), alone and on top of SVD
+- [ ] Later: CIFAR-10
 
 ## Baseline model
 
@@ -155,6 +158,32 @@ Accuracy only changes when an image flips from right to wrong, so the accuracy p
 
 Raw numbers: [results/per_layer_loss.json](results/per_layer_loss.json).
 
+## Quantization
+
+[quantize.py](quantize.py) stores each weight as a small integer plus one float scale per output row: `scale = max|row| / (2^(bits−1) − 1)`, then `q = round(w / scale)`. At inference the weights are rebuilt as `q × scale`. I wrote the rounding and the `QuantLinear` layer myself; PyTorch's quantization tools aren't used.
+
+| Model | Val accuracy | File size (measured) | Packed size (calculated) | GPU, 5,000 images | CPU, 1 image |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original fp32 | 97.80% | 1,054.7 KB | 1,052.0 KB | 0.545 ms | 51.2 µs |
+| int8 | 97.80% | 269.9 KB | 266.6 KB | 0.546 ms | 152.4 µs |
+| int6 | 97.80% | 269.9 KB | 201.0 KB | 0.574 ms | 152.7 µs |
+| **int4** | **97.92%** | 269.9 KB | 135.3 KB | 0.544 ms | 152.5 µs |
+| int3 | 97.04% | 269.9 KB | 102.5 KB | 0.571 ms | 152.4 µs |
+| int2 | 38.52% | 269.9 KB | 69.7 KB | 0.556 ms | 152.8 µs |
+| SVD r32, fp32 | 97.32% | 209.2 KB | 206.0 KB | 0.306 ms | 66.1 µs |
+| **SVD r32 + int8** | **97.30%** | **59.6 KB** | 55.3 KB | 0.371 ms | 148.3 µs |
+
+**Choosing bits.** The same rule as the rank sweep: the fewest bits within 0.5 validation points of the original. That picked **int4**. Test set, used once: original **98.13%**, int4 **98.08%**.
+
+**What got worse or isn't real yet:**
+- **No speedup. The CPU is 3× slower** (about 152 µs against 51 µs). My layer rebuilds float weights on every call. Real int8 speed needs int8 matrix-multiply kernels, which this project doesn't use.
+- **Below 8 bits, the file doesn't shrink.** Values are still stored one per `int8` byte, so the measured file is 270 KB for int8 down to int2. The packed column is the size if the bits were packed tightly. It's calculated, not a file I saved.
+- **2 bits breaks the model** (38.5%), and 3 bits costs about 0.8 points.
+
+**SVD and quantization together look additive here.** On validation, SVD r32 alone lost 0.48 points, int8 alone lost 0.00, and both together lost 0.50. That's one data point with no interval, so it isn't proof.
+
+Raw numbers: [results/quantize.json](results/quantize.json).
+
 ## Run it
 
 Needs an NVIDIA GPU with CUDA 13.2 drivers (CPU also works, slower).
@@ -170,5 +199,6 @@ python sweep.py      # about 1 min, uses model.pt from train.py
 python interaction.py
 python per_layer.py
 python per_layer_loss.py
+python quantize.py
 pytest -q
 ```
