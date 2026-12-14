@@ -34,3 +34,15 @@ def test_recalibrate_bn_stores_the_true_mean_of_its_input():
         expected = model.conv(x).mean((0, 2, 3))  # what the first batch norm sees
     torch.testing.assert_close(model.bn.running_mean, expected, atol=1e-5, rtol=1e-4)
     assert not model.training and model.bn.momentum == 0.1
+
+
+def test_evaluate_matches_accuracy_and_cross_entropy():
+    import torch.nn.functional as F
+    from mnist import accuracy
+    from profile_cifar import evaluate
+    torch.manual_seed(0)
+    model, x, y = ResNet20().eval(), torch.randn(30, 3, 32, 32), torch.randint(0, 10, (30,))
+    acc, loss = evaluate(model, x, y, batch=7)  # batch that doesn't divide 30
+    assert abs(acc - accuracy(model, x, y) * 100) < 1e-9
+    with torch.no_grad():
+        assert abs(loss - F.cross_entropy(model(x), y).item()) < 1e-5

@@ -33,5 +33,6 @@ On MNIST so far, losses add up when compression is mild and stop adding up when 
 - [x] ResNet-20 baseline on CIFAR-10 (92.22% validation, seed 0)
 - [x] SVD and quantization for conv layers (first sweep: SVD much harsher than on the MLP)
 - [x] Batch-norm recalibration on the calibration set (augmented; 75% rank SVD: 69.3% -> 89.7%)
-- [ ] Per-layer profiles and pairwise interaction grid
+- [x] Per-layer profiles (calibration and validation agree, rank correlation 0.94) and a first additivity check (compounding about 1.8x at 25-37.5% of rank)
+- [ ] Pairwise interaction grid (153 conv pairs)
 - [ ] Multi-seed check

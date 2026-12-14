@@ -29,7 +29,8 @@
 - [x] Rerun across 5 training seeds
 - [x] Phase 1: ResNet-20 baseline on CIFAR-10
 - [x] Phase 1: SVD and quantization for conv layers, first ResNet-20 sweep
-- [ ] Next: see [ROADMAP.md](ROADMAP.md) (per-layer profiles and interaction grid on ResNet-20, explaining interactions, a pair-aware selector)
+- [x] Phase 1: batch-norm recalibration, per-layer profiles and a first additivity check on ResNet-20
+- [ ] Next: see [ROADMAP.md](ROADMAP.md) (pairwise interaction grid on ResNet-20, explaining interactions, a pair-aware selector)
 
 ## Baseline model
 
@@ -275,6 +276,40 @@ A conv weight has shape (out, in, 3, 3). Each output channel is a dot product wi
 
 From here on, every ResNet-20 experiment includes recalibration, so the interaction grid measures compression and not stale batch-norm statistics.
 
+### Per-layer profiles and a first additivity check
+
+[profile_cifar.py](profile_cifar.py) compresses one block conv at a time, at each fraction of its rank, recalibrates batch norm, and measures the drop against the recalibrated original (92.58% calibration, 92.20% validation). That's 108 single-layer models and 6 combined ones, in 75 seconds on the 3060.
+
+![Heatmap of calibration accuracy drop for each of the 18 convs at each rank fraction. Most damage sits in the last stage: block 8 conv1 loses 29.6 points at 12.5% of rank, while block 8 conv2 loses nothing at 25% or more.](assets/cifar_profile.png)
+
+**What the profiles show:**
+- **Layers differ a lot.** At 12.5% of rank, the drop ranges from 1.2 points (block 0 conv1) to 29.6 points (block 8 conv1).
+- **The last stage holds both extremes.** Block 8 conv1 is the most sensitive layer. Block 8 conv2 is almost free to compress, losing nothing at 25% of rank or more; 99% of its weight energy sits in half its rank.
+- **The profiles are reliable.** Calibration and validation give the same ordering: rank correlation 0.94 for accuracy drop and 0.97 for loss increase, with a typical difference of 0.26 points. On MNIST the accuracy profile was mostly noise.
+- **Weight error predicts damage only roughly.** The share of weight energy thrown away ranks the drops with correlation 0.87 (accuracy) and 0.90 (loss). That's useful, but it doesn't settle which layers to compress.
+
+**Do the losses add up?** Compress all 18 convs at the same fraction, and compare the real drop with the sum of the 18 single-layer drops:
+
+![Measured drop against the sum of single-layer drops. They match at 62.5% and 75% of rank, the measured drop is about twice the sum at 25% and 37.5%, and at 12.5% the sum passes the largest possible drop.](assets/cifar_additivity.png)
+
+| Every conv at | Measured drop (calibration) | Sum of 18 single drops | Measured drop (validation) | Sum (validation) |
+| --- | ---: | ---: | ---: | ---: |
+| 75% of rank | 2.10 | 2.74 | 2.50 | 2.36 |
+| 62.5% | 5.90 | 5.60 | 6.00 | 6.08 |
+| 50% | 14.78 | 12.30 | 15.24 | 11.54 |
+| 37.5% | **37.42** | 19.52 | **36.88** | 21.50 |
+| 25% | **67.90** | 40.78 | **67.32** | 43.10 |
+| 12.5% | 81.36 | 120.20 | 81.22 | 119.84 |
+
+- **Mild compression adds up,** at 62.5% and 75% of rank, on both sets. That's the same as on MNIST.
+- **Heavier compression compounds.** At 25–37.5% of rank, the real drop is about **1.7–1.9×** the sum. Loss tells the same story: at 25%, loss rises by 2.97, against a sum of 1.49.
+- **At 12.5% the sum stops meaning anything.** It predicts a 120-point drop, more than the 82.6 points available above chance.
+- **Unlike MNIST, I saw no better-than-additive cases** in this check. It only compressed every layer together, though; the pairwise grid will look at pairs.
+
+This is one trained model (seed 0), and the uniform check has no confidence intervals yet.
+
+Raw numbers: [results/profile_cifar.json](results/profile_cifar.json).
+
 Raw numbers: [results/sweep_cifar.json](results/sweep_cifar.json).
 
 ## Run it
@@ -296,5 +331,6 @@ python quantize.py
 python multi_seed.py   # about 1 min, retrains seeds 0-4 into models/
 python train_cifar.py  # about 15 min on an RTX 3060 Laptop GPU
 python sweep_cifar.py  # about 3 min, uses resnet20.pt
+python profile_cifar.py  # about 75 s
 pytest -q
 ```
