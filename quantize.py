@@ -62,6 +62,8 @@ class QuantLinear(nn.Module):
         self.register_buffer("q", unpack(self.packed, bits, self.shape), persistent=False)  # unpacked once, like loading
         self.register_buffer("scale", scale)
         self.register_buffer("bias", None if layer.bias is None else layer.bias.detach().clone())
+        # q is not saved, so rebuild it whenever packed weights are loaded.
+        self.register_load_state_dict_post_hook(lambda m, _: setattr(m, "q", unpack(m.packed, m.bits, m.shape)))
 
     def forward(self, x):
         # shortcut: dequantizes every call, so no speedup; real speed needs low-bit matmul kernels.

@@ -46,3 +46,15 @@ def test_pack_round_trip_is_exact(bits):
 def test_packed_byte_counts():
     q = torch.zeros(10, 10, dtype=torch.int8)
     assert [len(pack(q, b)) for b in (8, 6, 4, 3, 2)] == [100, 100, 50, 100, 25]
+
+
+def test_loading_saved_weights_replaces_the_unpacked_copy():
+    import io
+    torch.manual_seed(0)
+    a, b = QuantLinear(nn.Linear(16, 8), 4), QuantLinear(nn.Linear(16, 8), 4)
+    buf = io.BytesIO()
+    torch.save(b.state_dict(), buf)
+    buf.seek(0)
+    a.load_state_dict(torch.load(buf))
+    x = torch.randn(3, 16)
+    assert torch.equal(a(x), b(x))
