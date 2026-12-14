@@ -18,6 +18,12 @@
 
 ## Run it
 
+Needs an NVIDIA GPU with CUDA 13.2 drivers (CPU also works, slower).
+
 ```bash
+conda create -n neuralcompression -c conda-forge --override-channels python=3.14
+conda activate neuralcompression
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu132
+pip install matplotlib pytest
 python check_env.py
 ```
