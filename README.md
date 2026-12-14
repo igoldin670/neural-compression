@@ -111,6 +111,6 @@ pip install matplotlib pytest
 python check_env.py
 python train.py      # about 10 s on an RTX 3060
 python sweep.py      # about 1 min, uses model.pt from train.py
-python interaction.py  # about 30 s
+python interaction.py
 pytest -q
 ```
