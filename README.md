@@ -12,6 +12,8 @@
 
 **Interaction result:** when each layer alone costs under half a point, compressing both costs about what the two losses add up to (within ±0.3 points). Clear interactions show up only when one layer is compressed hard, and they go **both ways**: worse than additive when layer 2 is at rank 8, better than additive when layer 1 is at rank 8.
 
+**Per-layer selection result:** choosing a rank for each layer **did not beat** uniform compression on accuracy at the same parameter budget. At the two largest budgets it found models **11% and 16% smaller** with the same validation accuracy, within ±0.2 points.
+
 ## Roadmap
 
 - [x] Environment check
@@ -19,7 +21,8 @@
 - [x] SVD rank truncation and layer replacement for linear layers
 - [x] Compare ranks: accuracy, parameters, file size, inference speed
 - [x] Interaction test: are two layers' losses additive?
-- [ ] Later: quantization, automatic per-layer selection, CIFAR-10
+- [x] Automatic per-layer rank selection vs uniform, at equal size
+- [ ] Later: quantization, CIFAR-10
 
 ## Baseline model
 
@@ -99,6 +102,33 @@ For every pair of ranks (r1, r2), interaction = drop(both) − drop(layer 1 alon
 
 Raw numbers with intervals: [results/interaction.json](results/interaction.json).
 
+## Per-layer rank selection
+
+**How it works** ([per_layer.py](per_layer.py)):
+1. **Profile on calibration.** Compress one layer at a time at each rank and record the accuracy drop.
+2. **Predict by adding.** The predicted drop of a combination is the sum of its single-layer drops. The interaction test supports this when each drop is small.
+3. **Search.** Try every combination of ranks for the 3 layers that fits in the budget, about 2,000 of them. Keep the one with the smallest predicted drop.
+4. **Compare fairly.** Each budget is the exact size of a uniform model (the same rank for layers 1 and 2). Both methods are scored on validation, which the selector never sees. The test set was used once, at the end, for every model in the table.
+
+![Accuracy difference between per-layer selection and uniform rank at six budgets. Two budgets pick the same ranks as uniform. One is +0.8 with an interval crossing 0. One is −0.3. The two largest are about 0 while using 11% and 16% fewer parameters.](assets/per_layer.png)
+
+| Budget (uniform rank) | Per-layer ranks (layer 1, 2, 3) | Per-layer params | Val: uniform → per-layer | Difference [95% interval] | Test: uniform → per-layer |
+| --- | --- | ---: | --- | --- | --- |
+| r=8 (15,498) | 8, 8, full | 15,498 | 56.66 → 56.66 | same model | 57.55 → 57.55 |
+| r=16 (27,914) | 20, 8, 8 | 27,546 | 88.32 → 89.16 | +0.84 [−0.14, +1.80] | 89.27 → 90.30 |
+| r=24 (40,330) | 24, 24, full | 40,330 | 96.98 → 96.98 | same model | 97.06 → 97.06 |
+| r=32 (52,746) | 40, 12, full | 50,826 | 97.32 → 97.00 | **−0.32** [−0.62, +0.00] | 97.67 → 97.56 |
+| r=48 (77,578) | 48, 32, full | **69,386** | 97.74 → 97.70 | −0.04 [−0.18, +0.10] | 98.15 → 98.03 |
+| r=64 (102,410) | 64, 32, full | **86,026** | 97.84 → 97.82 | −0.02 [−0.20, +0.16] | 98.12 → 98.10 |
+
+**What went wrong: the prediction was always too optimistic.** At all 6 budgets, the real calibration drop of the chosen model was bigger than predicted. For example, at r=16 it predicted 5.42 points and got 7.86. At r=32 it predicted 0.34 and got 0.60. Two causes, both measured above:
+- **Small positive interaction.** The interaction test found about +0.1 points of extra loss in the modest range, which the sum ignores.
+- **Picking the lucky numbers (the "optimizer's curse").** Many single-layer drops are within the ±0.3-point noise. Some are even negative, meaning compressing the layer seemed to *help*. A search that hunts for the lowest predicted drop is drawn to exactly those lucky measurements, so it is fooled on average.
+
+**What worked:** at large budgets, the selector saw that layer 2 can go to rank 32 at no measurable cost. It then spent fewer parameters overall instead of putting them where they don't help.
+
+**Note on the test set:** I have now seen these test numbers. Any change to the selector should be judged on validation only. Otherwise the test set stops being an honest final check.
+
 ## Run it
 
 Needs an NVIDIA GPU with CUDA 13.2 drivers (CPU also works, slower).
@@ -112,5 +142,6 @@ python check_env.py
 python train.py      # about 10 s on an RTX 3060
 python sweep.py      # about 1 min, uses model.pt from train.py
 python interaction.py
+python per_layer.py
 pytest -q
 ```
