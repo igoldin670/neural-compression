@@ -2,7 +2,7 @@ import pytest
 import torch
 from torch import nn
 
-from compress import compress, count_params, low_rank_linear, saves_space
+from compress import compress, count_params, low_rank_conv, low_rank_linear, saves_space
 from mnist import make_mlp
 
 
@@ -46,3 +46,23 @@ def test_compress_copies_and_leaves_original_alone():
     assert count_params(model) == before
     assert count_params(small) < before
     assert small(torch.zeros(3, 784)).shape == (3, 10)
+
+
+def test_conv_exact_when_weights_are_truly_low_rank():
+    torch.manual_seed(0)
+    conv = nn.Conv2d(8, 12, 3, stride=2, padding=1)
+    with torch.no_grad():
+        conv.weight.copy_((torch.randn(12, 2) @ torch.randn(2, 8 * 9)).view(12, 8, 3, 3))  # rank exactly 2
+    x = torch.randn(2, 8, 9, 9)
+    small = low_rank_conv(conv, 2)
+    torch.testing.assert_close(small(x), conv(x), atol=1e-4, rtol=1e-4)
+    assert count_params(small) == 2 * (8 * 9 + 12) + 12  # factors + kept bias
+
+
+def test_compress_by_name_on_resnet():
+    from cifar import ResNet20
+    model = ResNet20()
+    small = compress(model, {"blocks.0.conv1": 4, "blocks.8.conv2": 16})
+    assert count_params(small) < count_params(model)
+    assert isinstance(small.blocks[0].conv1, nn.Sequential) and isinstance(model.blocks[0].conv1, nn.Conv2d)
+    assert small(torch.zeros(2, 3, 32, 32)).shape == (2, 10)

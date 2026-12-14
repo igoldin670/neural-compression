@@ -1,0 +1,142 @@
+{
+  "convs_svd": [
+    "blocks.0.conv1",
+    "blocks.0.conv2",
+    "blocks.1.conv1",
+    "blocks.1.conv2",
+    "blocks.2.conv1",
+    "blocks.2.conv2",
+    "blocks.3.conv1",
+    "blocks.3.conv2",
+    "blocks.4.conv1",
+    "blocks.4.conv2",
+    "blocks.5.conv1",
+    "blocks.5.conv2",
+    "blocks.6.conv1",
+    "blocks.6.conv2",
+    "blocks.7.conv1",
+    "blocks.7.conv2",
+    "blocks.8.conv1",
+    "blocks.8.conv2"
+  ],
+  "rows": [
+    {
+      "name": "original",
+      "val_acc": 0.9222,
+      "params": 269722,
+      "file_kb": 1095.5224609375,
+      "gpu_ms_1000": 37.8577099609375,
+      "cpu_us_1": 2276.3144997952622
+    },
+    {
+      "name": "svd 0.125 of rank",
+      "kind": "svd",
+      "fraction": 0.125,
+      "val_acc": 0.0996,
+      "params": 39898,
+      "file_kb": 204.9248046875,
+      "gpu_ms_1000": 36.92167236328125,
+      "cpu_us_1": 2521.4425004378427
+    },
+    {
+      "name": "svd 0.25 of rank",
+      "kind": "svd",
+      "fraction": 0.25,
+      "val_acc": 0.1,
+      "params": 77338,
+      "file_kb": 351.1748046875,
+      "gpu_ms_1000": 50.34732421875,
+      "cpu_us_1": 2697.364499908872
+    },
+    {
+      "name": "svd 0.375 of rank",
+      "kind": "svd",
+      "fraction": 0.375,
+      "val_acc": 0.2472,
+      "params": 114778,
+      "file_kb": 497.4248046875,
+      "gpu_ms_1000": 59.252998046875,
+      "cpu_us_1": 2768.5209997798665
+    },
+    {
+      "name": "svd 0.5 of rank",
+      "kind": "svd",
+      "fraction": 0.5,
+      "val_acc": 0.2614,
+      "params": 152218,
+      "file_kb": 643.6748046875,
+      "gpu_ms_1000": 41.2619287109375,
+      "cpu_us_1": 2841.4565003913594
+    },
+    {
+      "name": "svd 0.625 of rank",
+      "kind": "svd",
+      "fraction": 0.625,
+      "val_acc": 0.4792,
+      "params": 189658,
+      "file_kb": 789.9248046875,
+      "gpu_ms_1000": 43.5934814453125,
+      "cpu_us_1": 2818.606500113674
+    },
+    {
+      "name": "svd 0.75 of rank",
+      "kind": "svd",
+      "fraction": 0.75,
+      "val_acc": 0.6932,
+      "params": 227098,
+      "file_kb": 936.1748046875,
+      "gpu_ms_1000": 42.148759765625,
+      "cpu_us_1": 2834.6985000098357
+    },
+    {
+      "name": "int8",
+      "kind": "quant",
+      "bits": 8,
+      "val_acc": 0.922,
+      "params": 1376,
+      "file_kb": 317.9208984375,
+      "gpu_ms_1000": 38.168525390625,
+      "cpu_us_1": 2956.649499537889
+    },
+    {
+      "name": "int6",
+      "kind": "quant",
+      "bits": 6,
+      "val_acc": 0.9214,
+      "params": 1376,
+      "file_kb": 317.9208984375,
+      "gpu_ms_1000": 38.1804443359375,
+      "cpu_us_1": 2969.2984990106197
+    },
+    {
+      "name": "int4",
+      "kind": "quant",
+      "bits": 4,
+      "val_acc": 0.8996,
+      "params": 1376,
+      "file_kb": 186.8583984375,
+      "gpu_ms_1000": 38.1753662109375,
+      "cpu_us_1": 2963.830500448239
+    },
+    {
+      "name": "int3",
+      "kind": "quant",
+      "bits": 3,
+      "val_acc": 0.7944,
+      "params": 1376,
+      "file_kb": 317.9208984375,
+      "gpu_ms_1000": 38.1362890625,
+      "cpu_us_1": 2972.271000544424
+    },
+    {
+      "name": "int2",
+      "kind": "quant",
+      "bits": 2,
+      "val_acc": 0.111,
+      "params": 1376,
+      "file_kb": 121.2958984375,
+      "gpu_ms_1000": 38.0423876953125,
+      "cpu_us_1": 2939.85300231725
+    }
+  ]
+}

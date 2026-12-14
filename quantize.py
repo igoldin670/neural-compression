@@ -53,11 +53,15 @@ def unpack(packed, bits, shape):
     return (u.flatten()[:shape.numel()] - qmax).to(torch.int8).view(shape)
 
 
-class QuantLinear(nn.Module):
+class QuantLayer(nn.Module):
+    """Quantized stand-in for an nn.Linear or nn.Conv2d: one scale per output row / channel."""
+
     def __init__(self, layer, bits):
         super().__init__()
-        q, scale = quantize_tensor(layer.weight.detach(), bits)
-        self.bits, self.shape = bits, q.shape
+        w = layer.weight.detach()
+        q, scale = quantize_tensor(w.reshape(len(w), -1), bits)    # conv (out, in, k, k) -> (out, in*k*k)
+        self.bits, self.shape, self.weight_shape = bits, q.shape, w.shape
+        self.conv = (layer.stride, layer.padding, layer.dilation, layer.groups) if isinstance(layer, nn.Conv2d) else None
         self.register_buffer("packed", pack(q, bits))               # what gets saved to disk
         self.register_buffer("q", unpack(self.packed, bits, self.shape), persistent=False)  # unpacked once, like loading
         self.register_buffer("scale", scale)
@@ -67,28 +71,24 @@ class QuantLinear(nn.Module):
 
     def forward(self, x):
         # shortcut: dequantizes every call, so no speedup; real speed needs low-bit matmul kernels.
-        return F.linear(x, self.q.float() * self.scale, self.bias)
+        w = (self.q.float() * self.scale).view(self.weight_shape)
+        return F.conv2d(x, w, self.bias, *self.conv) if self.conv else F.linear(x, w, self.bias)
 
 
 def quantize(model, bits):
-    """Copy of model with every nn.Linear (including SVD factor layers) replaced by QuantLinear."""
+    """Copy of model with every nn.Linear and nn.Conv2d (including SVD factors) replaced by QuantLayer."""
     model = copy.deepcopy(model)
     for parent in list(model.modules()):
         for name, child in parent.named_children():
-            if isinstance(child, nn.Linear):
-                setattr(parent, name, QuantLinear(child, bits))
+            if isinstance(child, (nn.Linear, nn.Conv2d)):
+                setattr(parent, name, QuantLayer(child, bits))
     return model
 
 
 def packed_kb(model):
-    """Calculated size if each value took exactly `bits` bits (not what file_bytes measures)."""
-    total = 0.0
-    for m in model.modules():
-        if isinstance(m, QuantLinear):
-            total += m.q.numel() * m.bits / 8 + m.scale.numel() * 4 + (0 if m.bias is None else m.bias.numel() * 4)
-        elif isinstance(m, nn.Linear):
-            total += sum(p.numel() * 4 for p in m.parameters())
-    return total / 1024
+    """Calculated size if each quantized value took exactly `bits` bits (not what file_bytes measures)."""
+    other = sum(t.numel() * t.element_size() for k, t in model.state_dict().items() if not k.endswith(".packed"))
+    return (other + sum(m.q.numel() * m.bits / 8 for m in model.modules() if isinstance(m, QuantLayer))) / 1024
 
 
 def measure(name, model, data):

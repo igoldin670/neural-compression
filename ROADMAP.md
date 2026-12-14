@@ -31,6 +31,7 @@ On MNIST so far, losses add up when compression is mild and stop adding up when 
 ## Phase 1 checklist
 
 - [x] ResNet-20 baseline on CIFAR-10 (92.22% validation, seed 0)
-- [ ] SVD and quantization for conv layers
+- [x] SVD and quantization for conv layers (first sweep: SVD much harsher than on the MLP)
+- [ ] Batch-norm recalibration on the calibration set
 - [ ] Per-layer profiles and pairwise interaction grid
 - [ ] Multi-seed check

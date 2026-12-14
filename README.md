@@ -28,7 +28,8 @@
 - [x] Weight quantization (int8 down to int2), alone and on top of SVD
 - [x] Rerun across 5 training seeds
 - [x] Phase 1: ResNet-20 baseline on CIFAR-10
-- [ ] Next: see [ROADMAP.md](ROADMAP.md) (conv-layer compression, interaction grid on ResNet-20, explaining interactions, a pair-aware selector)
+- [x] Phase 1: SVD and quantization for conv layers, first ResNet-20 sweep
+- [ ] Next: see [ROADMAP.md](ROADMAP.md) (per-layer profiles and interaction grid on ResNet-20, explaining interactions, a pair-aware selector)
 
 ## Baseline model
 
@@ -236,6 +237,40 @@ For context only: the ResNet paper reports 91.25% *test* accuracy for ResNet-20,
 
 [Training log](results/train_cifar.json)
 
+### Compressing conv layers
+
+A conv weight has shape (out, in, 3, 3). Each output channel is a dot product with a 3×3 patch across all input channels, so the weight is really a matrix of shape (out) × (in·9). [compress.py](compress.py) truncates that matrix with the same SVD code as before. The two factors become a 3×3 conv into r channels followed by a 1×1 conv back to `out` channels. Quantization flattens the same way and uses one scale per output channel. Tests check that a conv with truly low-rank weights is reproduced exactly, including with stride and padding.
+
+**First sweep** ([sweep_cifar.py](sweep_cifar.py)). SVD on all 18 convs inside the residual blocks, keeping the same *fraction* of each conv's maximum rank. One fixed rank would mean different things for 16-, 32- and 64-channel layers. Quantization covers every conv and the final linear layer. **No fine-tuning, validation only.**
+
+![Accuracy against saved file size. Quantization stays near 92% down to int4 at 187 KB. SVD falls steeply: 69% when keeping 75% of each conv's rank, and about 10% (chance) at 25% or below.](assets/cifar_sweep.png)
+
+| Model | Val accuracy | Parameters | File size (measured) | GPU, 1,000 images | CPU, 1 image |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 92.22% | 269,722 | 1,095.5 KB | 37.9 ms | 2.28 ms |
+| SVD, 0.125 of rank | 9.96% | 39,898 | 204.9 KB | 36.9 ms | 2.52 ms |
+| SVD, 0.25 of rank | 10.00% | 77,338 | 351.2 KB | 50.3 ms | 2.70 ms |
+| SVD, 0.375 of rank | 24.72% | 114,778 | 497.4 KB | 59.3 ms | 2.77 ms |
+| SVD, 0.5 of rank | 26.14% | 152,218 | 643.7 KB | 41.3 ms | 2.84 ms |
+| SVD, 0.625 of rank | 47.92% | 189,658 | 789.9 KB | 43.6 ms | 2.82 ms |
+| SVD, 0.75 of rank | 69.32% | 227,098 | 936.2 KB | 42.1 ms | 2.83 ms |
+| int8 | 92.20% | same as original | 317.9 KB | 38.2 ms | 2.96 ms |
+| int6 (not packed) | 92.14% | same as original | 317.9 KB | 38.2 ms | 2.97 ms |
+| int4 | 89.96% | same as original | 186.9 KB | 38.2 ms | 2.96 ms |
+| int3 (not packed) | 79.44% | same as original | 317.9 KB | 38.1 ms | 2.97 ms |
+| int2 | 11.10% | same as original | 121.3 KB | 38.0 ms | 2.94 ms |
+
+**What this shows:**
+- **SVD hurts ResNet-20 far more than it hurt the MLP.** Keeping 75% of every conv's rank drops accuracy from 92.22% to 69.32%. Keeping 25% or less gives about 10%, which is chance for 10 classes.
+- **Quantization holds up much better.** int8 and int6 lose almost nothing, int4 costs 2.3 points, int3 costs 12.8, and int2 breaks the model.
+- **No speedups, again.** Compressed models run at about the same speed or slower on both the GPU and the CPU. The CPU numbers are single-image medians and I haven't checked how noisy they are.
+
+**Is it a bug?** I checked three layers by hand (a one-off check, not saved in the repo). Each conv compressed *alone* to 75% of its rank costs only about 1 point (91.1–91.3%). ResNet's conv weights just aren't very low-rank: at 75% of the rank, early layers keep only 91–95% of their weight "energy" (the sum of squared singular values). The last conv is the exception, keeping 99.2% at half its rank, and compressing it alone changes nothing. If 18 layers each cost about 1 point and the losses simply added, the drop would be about 18 points. The measured drop is 22.9. That's a first hint that the losses compound on a real network, but the next step measures every layer properly.
+
+**Likely part of the cause: batch norm.** Each conv is followed by batch norm, which uses running averages of the activations it saw in training. Compression shifts those activations, so the stored averages go stale. Re-measuring them on the calibration set is a cheap fix to test.
+
+Raw numbers: [results/sweep_cifar.json](results/sweep_cifar.json).
+
 ## Run it
 
 Needs an NVIDIA GPU with CUDA 13.2 drivers (CPU also works, slower).
@@ -254,5 +289,6 @@ python per_layer_loss.py
 python quantize.py
 python multi_seed.py   # about 1 min, retrains seeds 0-4 into models/
 python train_cifar.py  # about 15 min on an RTX 3060 Laptop GPU
+python sweep_cifar.py  # about 3 min, uses resnet20.pt
 pytest -q
 ```

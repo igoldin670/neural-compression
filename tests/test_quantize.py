@@ -5,7 +5,7 @@ from compress import compress
 from mnist import make_mlp
 import pytest
 
-from quantize import QuantLinear, pack, quantize, quantize_tensor, unpack
+from quantize import QuantLayer, pack, quantize, quantize_tensor, unpack
 
 
 def test_rounding_error_is_at_most_half_a_step():
@@ -25,7 +25,7 @@ def test_int8_model_is_close_and_stores_int8():
     torch.manual_seed(0)
     model, x = make_mlp(), torch.randn(4, 784)
     qm = quantize(model, 8)
-    assert all(isinstance(m, QuantLinear) for m in qm if not isinstance(m, nn.ReLU))
+    assert all(isinstance(m, QuantLayer) for m in qm if not isinstance(m, nn.ReLU))
     assert qm.state_dict()["0.packed"].dtype == torch.uint8
     torch.testing.assert_close(qm(x), model(x), atol=2e-2, rtol=0)
 
@@ -51,10 +51,24 @@ def test_packed_byte_counts():
 def test_loading_saved_weights_replaces_the_unpacked_copy():
     import io
     torch.manual_seed(0)
-    a, b = QuantLinear(nn.Linear(16, 8), 4), QuantLinear(nn.Linear(16, 8), 4)
+    a, b = QuantLayer(nn.Linear(16, 8), 4), QuantLayer(nn.Linear(16, 8), 4)
     buf = io.BytesIO()
     torch.save(b.state_dict(), buf)
     buf.seek(0)
     a.load_state_dict(torch.load(buf))
     x = torch.randn(3, 16)
     assert torch.equal(a(x), b(x))
+
+
+def test_quantized_conv_is_close_and_reloads():
+    import io
+    torch.manual_seed(0)
+    conv, other = nn.Conv2d(4, 6, 3, padding=1), nn.Conv2d(4, 6, 3, padding=1)
+    x = torch.randn(2, 4, 8, 8)
+    q = QuantLayer(conv, 8)
+    torch.testing.assert_close(q(x), conv(x), atol=2e-2, rtol=0)
+    buf = io.BytesIO()
+    torch.save(QuantLayer(other, 8).state_dict(), buf)
+    buf.seek(0)
+    q.load_state_dict(torch.load(buf))
+    assert torch.equal(q(x), QuantLayer(other, 8)(x))
