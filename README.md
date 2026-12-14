@@ -12,7 +12,7 @@
 
 - [x] Environment check
 - [x] Train a small MLP on MNIST (train / calibration / validation split, fixed seeds)
-- [ ] SVD rank truncation and layer replacement for linear layers
+- [x] SVD rank truncation and layer replacement for linear layers
 - [ ] Compare ranks: accuracy, parameters, file size, inference speed
 - [ ] Later: quantization, automatic per-layer selection, CIFAR-10
 
@@ -28,6 +28,18 @@ An MLP with three linear layers (784 → 256 → 256 → 10, 269,322 parameters)
 | Test | 10,000 | final results only (not touched yet) |
 
 **Validation accuracy: 97.80%** (epoch 15). Two runs with the same seed gave byte-identical weights. [Training log](results/train.json)
+
+## How the compression works
+
+A linear layer stores a weight matrix W (out × in). SVD factors it as W = U·diag(S)·Vᵀ, with singular values sorted largest first. Keeping the top r gives the closest rank-r matrix to W. [compress.py](compress.py) stores that as two thin layers, `Linear(in, r)` then `Linear(r, out)`, and keeps the original bias.
+
+The swap only saves space when r·(in + out) < in·out. The code refuses any rank that fails this check.
+
+| Layer | Shape | Original weights | Ranks that save space |
+| --- | --- | ---: | --- |
+| 1 | 784 → 256 | 200,704 | r ≤ 192 |
+| 2 | 256 → 256 | 65,536 | r ≤ 127 |
+| 3 | 256 → 10 | 2,560 | r ≤ 9 (max rank is 10, so almost nothing to gain) |
 
 ## Run it
 
