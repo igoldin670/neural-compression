@@ -6,14 +6,16 @@
 
 **When I compress several layers of a network at once, is the accuracy loss bigger than the individual losses added together?** This project builds a small tool that picks how much to shrink each layer of a trained network and compares it fairly against shrinking every layer by the same amount.
 
-> Work in progress. Results will appear here only after the code that produced them has run.
+> Work in progress. Every number below comes from code in this repo that ran on an RTX 3060 Laptop GPU.
+
+**First result:** compressing layers 1 and 2 to rank 32 keeps **97.67% test accuracy** (original: **98.13%**) with **80% fewer parameters** and a file 5× smaller. It is faster on the GPU, but **slower on the CPU** at batch size 1.
 
 ## Roadmap
 
 - [x] Environment check
 - [x] Train a small MLP on MNIST (train / calibration / validation split, fixed seeds)
 - [x] SVD rank truncation and layer replacement for linear layers
-- [ ] Compare ranks: accuracy, parameters, file size, inference speed
+- [x] Compare ranks: accuracy, parameters, file size, inference speed
 - [ ] Later: quantization, automatic per-layer selection, CIFAR-10
 
 ## Baseline model
@@ -41,6 +43,35 @@ The swap only saves space when r·(in + out) < in·out. The code refuses any ran
 | 2 | 256 → 256 | 65,536 | r ≤ 127 |
 | 3 | 256 → 10 | 2,560 | r ≤ 9 (max rank is 10, so almost nothing to gain) |
 
+## Rank sweep
+
+Layers 1 and 2 are compressed to the same rank r. Layer 3 (256 → 10) is left alone. All accuracies are on the 5,000 validation images.
+
+![Validation accuracy against parameter count. Accuracy stays at the original 97.8% down to rank 64, dips slightly at rank 32, then collapses at ranks 16 and 8.](assets/rank_sweep.png)
+
+| Model | Val accuracy | Parameters | File size | GPU, 5,000 images | CPU, 1 image |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 97.80% | 269,322 | 1,054.7 KB | 0.543 ms | 51.6 µs |
+| Rank 120 | 97.80% | 189,322 | 742.7 KB | 0.447 ms | 78.6 µs |
+| Rank 96 | 97.80% | 152,074 | 597.2 KB | 0.421 ms | 108.6 µs |
+| Rank 64 | 97.84% | 102,410 | 403.2 KB | 0.366 ms | 175.6 µs |
+| **Rank 32** | **97.32%** | **52,746** | **209.2 KB** | **0.305 ms** | **66.2 µs** |
+| Rank 16 | 88.32% | 27,914 | 112.2 KB | 0.288 ms | 65.2 µs |
+| Rank 8 | 56.66% | 15,498 | 63.7 KB | 0.306 ms | 63.7 µs |
+
+**Choosing a rank.** The rule, fixed before looking at the test set: pick the smallest model whose validation accuracy is within 0.5 points of the original. That picked **rank 32**. The test set was then used once, for two models only:
+
+| Model | Test accuracy |
+| --- | ---: |
+| Original | 98.13% |
+| Rank 32 | 97.67% |
+
+**What got worse:**
+- **CPU speed at batch size 1.** Every compressed model is slower than the original (66–176 µs vs 52 µs). Each compressed layer becomes two matrix multiplies, and at one image the fixed cost per layer outweighs the smaller math. Rank 64 is the slowest. Repeated runs gave 167–175 µs, so this isn't noise. I haven't found out why that shape is slow.
+- **Accuracy below rank 32.** It falls off a cliff: 88% at rank 16 and 57% at rank 8.
+
+**Measurement notes:** GPU time is the average of 100 batches of 5,000 images after 10 warm-up batches. CPU time is the median of 3,000 single-image calls with PyTorch's default 14 threads. Validation differences under about 0.3 points are within noise for 5,000 images. Raw numbers: [results/sweep.json](results/sweep.json).
+
 ## Run it
 
 Needs an NVIDIA GPU with CUDA 13.2 drivers (CPU also works, slower).
@@ -52,5 +83,6 @@ pip install torch torchvision --index-url https://download.pytorch.org/whl/cu132
 pip install matplotlib pytest
 python check_env.py
 python train.py      # about 10 s on an RTX 3060
+python sweep.py      # about 1 min, uses model.pt from train.py
 pytest -q
 ```
