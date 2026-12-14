@@ -302,7 +302,7 @@ From here on, every ResNet-20 experiment includes recalibration, so the interact
 | 12.5% | 81.36 | 120.20 | 81.22 | 119.84 |
 
 - **Mild compression adds up,** at 62.5% and 75% of rank, on both sets. That's the same as on MNIST.
-- **Heavier compression compounds.** At 25–37.5% of rank, the real drop is about **1.7–1.9×** the sum. Loss tells the same story: at 25%, loss rises by 2.97, against a sum of 1.49.
+- **Heavier compression compounds.** At 25–37.5% of rank, the real drop is about **1.7–1.9×** the sum on calibration, and 1.6–1.7× on validation. Loss tells the same story: at 25%, loss rises by 2.97, against a sum of 1.49.
 - **At 12.5% the sum stops meaning anything.** It predicts a 120-point drop, more than the 82.6 points available above chance.
 - **Unlike MNIST, I saw no better-than-additive cases** in this check. It only compressed every layer together, though; the pairwise grid will look at pairs.
 
