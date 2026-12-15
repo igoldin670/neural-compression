@@ -29,8 +29,8 @@
 - [x] Rerun across 5 training seeds
 - [x] Phase 1: ResNet-20 baseline on CIFAR-10
 - [x] Phase 1: SVD and quantization for conv layers, first ResNet-20 sweep
-- [x] Phase 1: batch-norm recalibration, per-layer profiles, additivity check and the 153-pair interaction grid on ResNet-20
-- [ ] Next: see [ROADMAP.md](ROADMAP.md) (multi-seed check, explaining interactions, a pair-aware selector)
+- [x] Phase 1: batch-norm recalibration, per-layer profiles, additivity check and the 153-pair interaction grid on ResNet-20, across 5 seeds
+- [ ] Next: see [ROADMAP.md](ROADMAP.md) (explaining interactions with second-order terms, a pair-aware selector)
 
 ## Baseline model
 
@@ -342,7 +342,28 @@ It's measured on calibration and validation, with a 95% bootstrap interval for e
 
 **What this means for Phase 3:** a selector can't assume the losses add up below about 50% of rank. Pair terms in loss are measurable, they replicate, and they explain the gap. A few pairs in the last stage carry most of it.
 
-This is still one trained model (seed 0). Raw numbers: [results/grid_cifar.json](results/grid_cifar.json).
+Raw numbers: [results/grid_cifar.json](results/grid_cifar.json).
+
+### Across 5 seeds (ResNet-20)
+
+Is this one model's quirk? [multi_seed_cifar.py](multi_seed_cifar.py) trains 4 more ResNet-20s with training seeds 1–4, then reruns the profiles and the full pair grid on each. The data split and calibration images stay fixed. It takes 2.2 hours on the 3060. The 5 models reach 91.90–92.48% validation accuracy after recalibration.
+
+![Predicted over measured loss increase for 5 seeds. The sum of single-layer losses predicts 0.36 to 0.63 of the real increase at every fraction. Adding pairwise interactions gives 0.79 to 1.05 at 37.5% and 50% of rank, and overshoots to 1.26 to 1.79 at 25%.](assets/cifar_seeds.png)
+
+**What holds in every seed:**
+- **Compounding is real.** With every conv at 37.5% of rank, the real loss increase is 2.0–2.8× the sum of single-layer increases.
+- **Pairs explain most of it.** Adding the 153 pair terms brings the prediction to 82–100% of the real loss increase at 37.5% of rank, and 79–105% at 50%. Validation gives 73–111% and 76–100%.
+- **At 25% of rank, pairs always overshoot,** by 26–79%. Terms involving three or more layers pull the total back down.
+- **Worse-than-additive cells are common; better-than-additive cells are not.** Each seed has 24–95 cells significantly worse than additive on both image sets, and 0–2 significantly better. That's about what chance would give.
+- **The worst pair always involves block 8 conv1 at 25% of rank.** Its partner is block 7 conv1 in 2 seeds and block 6 conv2 in 3.
+
+**What doesn't fully hold:**
+- **Seed 0 was on the lucky side.** In seeds 2 and 3, pairs leave 17–30% of the loss increase unexplained at 37.5% of rank on calibration. So "singles plus pairs" is a good model, not an exact one.
+- **The interaction pattern is mostly, not fully, shared between models.** Loss interactions correlate at r = 0.74–0.88 between seeds (mean 0.80). Within one model, calibration and validation agree at 0.90–0.94. Single-layer profiles are more stable, at 0.93–0.99 between seeds.
+
+**What this means for Phase 3:** a pair-aware selector should measure pair terms on the model it's compressing, not reuse another model's. Interactions centered on block 8 conv1 are a safe thing to expect in advance.
+
+Raw numbers: [results/seeds_cifar/](results/seeds_cifar/).
 
 Raw numbers: [results/sweep_cifar.json](results/sweep_cifar.json).
 
@@ -367,5 +388,6 @@ python train_cifar.py  # about 15 min on an RTX 3060 Laptop GPU
 python sweep_cifar.py  # about 3 min, uses resnet20.pt
 python profile_cifar.py  # about 75 s
 python grid_cifar.py  # about 16 min
+python multi_seed_cifar.py  # about 2.2 h, resumable
 pytest -q
 ```

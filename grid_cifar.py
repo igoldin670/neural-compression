@@ -106,13 +106,13 @@ def plot_noise(cells, path):
     fig.savefig(path)
 
 
-def main():
+def main(ckpt="resnet20.pt", out="results/grid_cifar.json", plots=True):
     t0 = time.time()
     seed_everything()
     data = load_splits()
     data["calib_aug"] = augment(data["calib"][0])  # same fixed copy as sweep_cifar.py and profile_cifar.py
     model = ResNet20().to(DEVICE)
-    model.load_state_dict(torch.load("resnet20.pt"))
+    model.load_state_dict(torch.load(ckpt))
     base = score(model, {}, data)
     rank = {(n, f): round(f * len(model.get_submodule(n).weight)) for n in CONVS for f in FRACS}
     alone = {(n, f): score(model, {n: rank[(n, f)]}, data) for n in CONVS for f in FRACS}
@@ -152,11 +152,12 @@ def main():
 
     pearson = lambda k: torch.corrcoef(torch.tensor([[c["calib"][k], c["val"][k]] for c in cells]).T)[0, 1].item()
     r = {k: pearson(k) for k in ("interaction", "loss_interaction")}
-    Path("results/grid_cifar.json").write_text(json.dumps(
+    Path(out).write_text(json.dumps(
         {"fractions": FRACS, "calib_val_pearson": r, "cells": cells, "second_order": second_order,
          "seconds": time.time() - t0}, indent=1))
-    plot_grid(cells, "assets/cifar_grid.png")
-    plot_noise(cells, "assets/cifar_grid_noise.png")
+    if plots:
+        plot_grid(cells, "assets/cifar_grid.png")
+        plot_noise(cells, "assets/cifar_grid_noise.png")
     print(f"calib vs val pearson {r}; done in {time.time() - t0:.0f}s")
 
 

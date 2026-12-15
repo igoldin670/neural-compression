@@ -88,13 +88,13 @@ def plot_additivity(uniform, base_calib_acc, path):
     fig.savefig(path)
 
 
-def main():
+def main(ckpt="resnet20.pt", out="results/profile_cifar.json", plots=True):
     t0 = time.time()
     seed_everything()
     data = load_splits()
     calib_aug = augment(data["calib"][0])  # same fixed copy as sweep_cifar.py (same seed, same order)
     model = ResNet20().to(DEVICE)
-    model.load_state_dict(torch.load("resnet20.pt"))
+    model.load_state_dict(torch.load(ckpt))
     base = scores(recalibrate_bn(compress(model, {}), calib_aug), data)
     print("recalibrated original:", {k: round(v, 4) for k, v in base.items()}, flush=True)
 
@@ -122,10 +122,11 @@ def main():
               f"val drop {u['val_acc_drop']:.2f}  sum {u['sum_of_single_val_drops']:.2f}  |  "
               f"calib loss +{u['calib_loss_up']:.3f}  sum +{u['sum_of_single_loss_ups']:.3f}", flush=True)
 
-    Path("results/profile_cifar.json").write_text(json.dumps(
+    Path(out).write_text(json.dumps(
         {"baseline_recalibrated": base, "single": rows, "uniform": uniform, "seconds": time.time() - t0}, indent=2))
-    plot_profile(rows, "assets/cifar_profile.png")
-    plot_additivity(uniform, base["calib_acc"], "assets/cifar_additivity.png")
+    if plots:
+        plot_profile(rows, "assets/cifar_profile.png")
+        plot_additivity(uniform, base["calib_acc"], "assets/cifar_additivity.png")
     print(f"done in {time.time() - t0:.0f}s")
 
 

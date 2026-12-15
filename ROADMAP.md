@@ -35,4 +35,4 @@ On MNIST so far, losses add up when compression is mild and stop adding up when 
 - [x] Batch-norm recalibration on the calibration set (augmented; 75% rank SVD: 69.3% -> 89.7%)
 - [x] Per-layer profiles (calibration and validation agree, rank correlation 0.94) and a first additivity check (compounding about 1.8x at 25-37.5% of rank)
 - [x] Pairwise interaction grid (153 conv pairs x 9 rank combinations; strong pairs sit in the last stage; in loss, singles + pairs explain the compounding at 37.5-50% of rank)
-- [ ] Multi-seed check
+- [x] Multi-seed check (5 seeds: compounding in all; singles + pairs give 79-105% of the loss increase at 37.5-50% of rank; pair pattern correlates r = 0.80 across seeds)

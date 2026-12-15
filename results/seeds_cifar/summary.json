@@ -1,0 +1,627 @@
+{
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "per_seed": {
+    "0": {
+      "final_val_acc": 0.9222,
+      "recalibrated_val_acc": 92.2,
+      "sig_worse_both_splits": 36,
+      "sig_better_both_splits": 1,
+      "calib_val_pearson": {
+        "interaction": 0.6881517767906189,
+        "loss_interaction": 0.9107039570808411
+      },
+      "second_order": [
+        {
+          "fraction": 0.25,
+          "calib": {
+            "measured": 67.89999604225159,
+            "sum_singles": 40.77998399734497,
+            "sum_pairwise": 75.82036590576172,
+            "loss_measured": 2.971957206726074,
+            "loss_sum_singles": 1.4878872334957123,
+            "loss_sum_pairwise": 2.9774097020745103,
+            "singles_plus_pairs": 116.60034990310669,
+            "loss_singles_plus_pairs": 4.465296935570223
+          },
+          "val": {
+            "measured": 67.3200011253357,
+            "sum_singles": 43.10001730918884,
+            "sum_pairwise": 62.00044250488281,
+            "loss_measured": 2.9640586376190186,
+            "loss_sum_singles": 1.479725331068039,
+            "loss_sum_pairwise": 3.3071792273276515,
+            "singles_plus_pairs": 105.10045981407166,
+            "loss_singles_plus_pairs": 4.78690455839569
+          }
+        },
+        {
+          "fraction": 0.375,
+          "calib": {
+            "measured": 37.41999864578247,
+            "sum_singles": 19.519996643066406,
+            "sum_pairwise": 14.080101013183594,
+            "loss_measured": 1.4242156744003296,
+            "loss_sum_singles": 0.675635576248169,
+            "loss_sum_pairwise": 0.7420724377698207,
+            "singles_plus_pairs": 33.60009765625,
+            "loss_singles_plus_pairs": 1.4177080140179896
+          },
+          "val": {
+            "measured": 36.879998445510864,
+            "sum_singles": 21.500027179718018,
+            "sum_pairwise": 0.13994598388671875,
+            "loss_measured": 1.4350334405899048,
+            "loss_sum_singles": 0.6895210444927216,
+            "loss_sum_pairwise": 0.781593913863162,
+            "singles_plus_pairs": 21.639973163604736,
+            "loss_singles_plus_pairs": 1.4711149583558836
+          }
+        },
+        {
+          "fraction": 0.5,
+          "calib": {
+            "measured": 14.779996871948242,
+            "sum_singles": 12.299984693527222,
+            "sum_pairwise": -30.700027465820312,
+            "loss_measured": 0.533440351486206,
+            "loss_sum_singles": 0.3244544267654419,
+            "loss_sum_pairwise": 0.15947582728625775,
+            "singles_plus_pairs": -18.40004277229309,
+            "loss_singles_plus_pairs": 0.48393025405169965
+          },
+          "val": {
+            "measured": 15.240001678466797,
+            "sum_singles": 11.540037393569946,
+            "sum_pairwise": -6.800628662109375,
+            "loss_measured": 0.5797863006591797,
+            "loss_sum_singles": 0.3415652811527252,
+            "loss_sum_pairwise": 0.20710049488965865,
+            "singles_plus_pairs": 4.739408731460571,
+            "loss_singles_plus_pairs": 0.5486657760423839
+          }
+        }
+      ],
+      "top_loss_cells": [
+        {
+          "a": "blocks.7.conv1",
+          "b": "blocks.8.conv1",
+          "frac_a": 0.25,
+          "frac_b": 0.25,
+          "loss_interaction": 0.3024362623691559
+        },
+        {
+          "a": "blocks.7.conv2",
+          "b": "blocks.8.conv1",
+          "frac_a": 0.25,
+          "frac_b": 0.25,
+          "loss_interaction": 0.17798572778701782
+        },
+        {
+          "a": "blocks.7.conv1",
+          "b": "blocks.8.conv1",
+          "frac_a": 0.25,
+          "frac_b": 0.375,
+          "loss_interaction": 0.14660723507404327
+        },
+        {
+          "a": "blocks.6.conv2",
+          "b": "blocks.8.conv1",
+          "frac_a": 0.25,
+          "frac_b": 0.25,
+          "loss_interaction": 0.14203691482543945
+        },
+        {
+          "a": "blocks.6.conv2",
+          "b": "blocks.7.conv1",
+          "frac_a": 0.25,
+          "frac_b": 0.25,
+          "loss_interaction": 0.13768455386161804
+        }
+      ]
+    },
+    "1": {
+      "final_val_acc": 0.9232,
+      "recalibrated_val_acc": 92.34,
+      "sig_worse_both_splits": 95,
+      "sig_better_both_splits": 0,
+      "calib_val_pearson": {
+        "interaction": 0.7092888951301575,
+        "loss_interaction": 0.9392510652542114
+      },
+      "second_order": [
+        {
+          "fraction": 0.25,
+          "calib": {
+            "measured": 71.17999792098999,
+            "sum_singles": 42.79996156692505,
+            "sum_pairwise": 112.14079284667969,
+            "loss_measured": 3.32668399810791,
+            "loss_sum_singles": 1.6283937096595764,
+            "loss_sum_pairwise": 4.342062740806796,
+            "singles_plus_pairs": 154.94075441360474,
+            "loss_singles_plus_pairs": 5.970456450466372
+          },
+          "val": {
+            "measured": 70.73999643325806,
+            "sum_singles": 42.56001114845276,
+            "sum_pairwise": 124.14013671875,
+            "loss_measured": 3.3576457500457764,
+            "loss_sum_singles": 1.6143933832645416,
+            "loss_sum_pairwise": 4.562444723022054,
+            "singles_plus_pairs": 166.70014786720276,
+            "loss_singles_plus_pairs": 6.176838106286596
+          }
+        },
+        {
+          "fraction": 0.375,
+          "calib": {
+            "measured": 40.17999768257141,
+            "sum_singles": 17.079967260360718,
+            "sum_pairwise": 32.800331115722656,
+            "loss_measured": 1.616329550743103,
+            "loss_sum_singles": 0.6854767799377441,
+            "loss_sum_pairwise": 0.8903422774396859,
+            "singles_plus_pairs": 49.880298376083374,
+            "loss_singles_plus_pairs": 1.57581905737743
+          },
+          "val": {
+            "measured": 40.97999930381775,
+            "sum_singles": 15.640008449554443,
+            "sum_pairwise": 59.06011199951172,
+            "loss_measured": 1.6525665521621704,
+            "loss_sum_singles": 0.6685651540756226,
+            "loss_sum_pairwise": 1.0924488840893218,
+            "singles_plus_pairs": 74.70012044906616,
+            "loss_singles_plus_pairs": 1.7610140381649444
+          }
+        },
+        {
+          "fraction": 0.5,
+          "calib": {
+            "measured": 14.979994297027588,
+            "sum_singles": 8.61995816230774,
+            "sum_pairwise": 2.4001388549804688,
+            "loss_measured": 0.5722618103027344,
+            "loss_sum_singles": 0.3231732249259949,
+            "loss_sum_pairwise": 0.28005346862937586,
+            "singles_plus_pairs": 11.020097017288208,
+            "loss_singles_plus_pairs": 0.6032266935553707
+          },
+          "val": {
+            "measured": 15.520000457763672,
+            "sum_singles": 6.500005722045898,
+            "sum_pairwise": 32.259910583496094,
+            "loss_measured": 0.6035767197608948,
+            "loss_sum_singles": 0.3115813732147217,
+            "loss_sum_pairwise": 0.27667891084907126,
+            "singles_plus_pairs": 38.75991630554199,
+            "loss_singles_plus_pairs": 0.5882602840637929
+          }
+        }
+      ],
+      "top_loss_cells": [
+        {
+          "a": "blocks.7.conv1",
+          "b": "blocks.8.conv1",
+          "frac_a": 0.25,
+          "frac_b": 0.25,
+          "loss_interaction": 0.24779808521270752
+        },
+        {
+          "a": "blocks.6.conv2",
+          "b": "blocks.8.conv1",
+          "frac_a": 0.25,
+          "frac_b": 0.25,
+          "loss_interaction": 0.22440938651561737
+        },
+        {
+          "a": "blocks.6.conv2",
+          "b": "blocks.7.conv1",
+          "frac_a": 0.25,
+          "frac_b": 0.25,
+          "loss_interaction": 0.22203679382801056
+        },
+        {
+          "a": "blocks.7.conv2",
+          "b": "blocks.8.conv1",
+          "frac_a": 0.25,
+          "frac_b": 0.25,
+          "loss_interaction": 0.14192724227905273
+        },
+        {
+          "a": "blocks.7.conv1",
+          "b": "blocks.8.conv1",
+          "frac_a": 0.375,
+          "frac_b": 0.25,
+          "loss_interaction": 0.13616783916950226
+        }
+      ]
+    },
+    "2": {
+      "final_val_acc": 0.924,
+      "recalibrated_val_acc": 92.47999999999999,
+      "sig_worse_both_splits": 24,
+      "sig_better_both_splits": 2,
+      "calib_val_pearson": {
+        "interaction": 0.7210204601287842,
+        "loss_interaction": 0.9401800632476807
+      },
+      "second_order": [
+        {
+          "fraction": 0.25,
+          "calib": {
+            "measured": 71.84000015258789,
+            "sum_singles": 43.540024757385254,
+            "sum_pairwise": 35.39990997314453,
+            "loss_measured": 3.5671143531799316,
+            "loss_sum_singles": 1.4339247941970825,
+            "loss_sum_pairwise": 3.0616217896490525,
+            "singles_plus_pairs": 78.93993473052979,
+            "loss_singles_plus_pairs": 4.495546583846135
+          },
+          "val": {
+            "measured": 70.65999507904053,
+            "sum_singles": 45.0200080871582,
+            "sum_pairwise": 41.76043701171875,
+            "loss_measured": 3.4253625869750977,
+            "loss_sum_singles": 1.536113679409027,
+            "loss_sum_pairwise": 2.906397379070768,
+            "singles_plus_pairs": 86.78044509887695,
+            "loss_singles_plus_pairs": 4.442511058479795
+          }
+        },
+        {
+          "fraction": 0.375,
+          "calib": {
+            "measured": 41.78000092506409,
+            "sum_singles": 22.9800283908844,
+            "sum_pairwise": -14.340492248535156,
+            "loss_measured": 1.770850419998169,
+            "loss_sum_singles": 0.6426141858100891,
+            "loss_sum_pairwise": 0.80432487639996,
+            "singles_plus_pairs": 8.639536142349243,
+            "loss_singles_plus_pairs": 1.446939062210049
+          },
+          "val": {
+            "measured": 40.700000524520874,
+            "sum_singles": 22.64000177383423,
+            "sum_pairwise": -1.5801239013671875,
+            "loss_measured": 1.7280787229537964,
+            "loss_sum_singles": 0.6830745041370392,
+            "loss_sum_pairwise": 0.7024698353761778,
+            "singles_plus_pairs": 21.05987787246704,
+            "loss_singles_plus_pairs": 1.385544339513217
+          }
+        },
+        {
+          "fraction": 0.5,
+          "calib": {
+            "measured": 15.92000126838684,
+            "sum_singles": 12.96001672744751,
+            "sum_pairwise": -28.680335998535156,
+            "loss_measured": 0.629787027835846,
+            "loss_sum_singles": 0.31699925661087036,
+            "loss_sum_pairwise": 0.17963225550454354,
+            "singles_plus_pairs": -15.720319271087646,
+            "loss_singles_plus_pairs": 0.4966315121154139
+          },
+          "val": {
+            "measured": 15.460002422332764,
+            "sum_singles": 11.139988899230957,
+            "sum_pairwise": -2.0797042846679688,
+            "loss_measured": 0.6288962364196777,
+            "loss_sum_singles": 0.35444366931915283,
+            "loss_sum_pairwise": 0.12467217340974912,
+            "singles_plus_pairs": 9.060284614562988,
+            "loss_singles_plus_pairs": 0.47911584272890195
+          }
+        }
+      ],
+      "top_loss_cells": [
+        {
+          "a": "blocks.6.conv2",
+          "b": "blocks.8.conv1",
+          "frac_a": 0.25,
+          "frac_b": 0.25,
+          "loss_interaction": 0.36690860986709595
+        },
+        {
+          "a": "blocks.6.conv2",
+          "b": "blocks.8.conv1",
+          "frac_a": 0.25,
+          "frac_b": 0.375,
+          "loss_interaction": 0.23524008691310883
+        },
+        {
+          "a": "blocks.7.conv2",
+          "b": "blocks.8.conv1",
+          "frac_a": 0.25,
+          "frac_b": 0.25,
+          "loss_interaction": 0.17861305177211761
+        },
+        {
+          "a": "blocks.6.conv2",
+          "b": "blocks.8.conv1",
+          "frac_a": 0.375,
+          "frac_b": 0.25,
+          "loss_interaction": 0.1666921079158783
+        },
+        {
+          "a": "blocks.7.conv1",
+          "b": "blocks.8.conv1",
+          "frac_a": 0.25,
+          "frac_b": 0.25,
+          "loss_interaction": 0.16576258838176727
+        }
+      ]
+    },
+    "3": {
+      "final_val_acc": 0.9176,
+      "recalibrated_val_acc": 91.9,
+      "sig_worse_both_splits": 80,
+      "sig_better_both_splits": 1,
+      "calib_val_pearson": {
+        "interaction": 0.8442462682723999,
+        "loss_interaction": 0.9395926594734192
+      },
+      "second_order": [
+        {
+          "fraction": 0.25,
+          "calib": {
+            "measured": 72.2000002861023,
+            "sum_singles": 42.26002097129822,
+            "sum_pairwise": 120.25993347167969,
+            "loss_measured": 3.285144805908203,
+            "loss_sum_singles": 1.5640531480312347,
+            "loss_sum_pairwise": 4.208094890514985,
+            "singles_plus_pairs": 162.5199544429779,
+            "loss_singles_plus_pairs": 5.77214803854622
+          },
+          "val": {
+            "measured": 70.55999636650085,
+            "sum_singles": 42.199987173080444,
+            "sum_pairwise": 100.56095886230469,
+            "loss_measured": 3.190640926361084,
+            "loss_sum_singles": 1.6613642275333405,
+            "loss_sum_pairwise": 3.3854776754869818,
+            "singles_plus_pairs": 142.76094603538513,
+            "loss_singles_plus_pairs": 5.046841903020322
+          }
+        },
+        {
+          "fraction": 0.375,
+          "calib": {
+            "measured": 45.78000009059906,
+            "sum_singles": 20.56003212928772,
+            "sum_pairwise": 26.19957733154297,
+            "loss_measured": 1.9161300659179688,
+            "loss_sum_singles": 0.7350494861602783,
+            "loss_sum_pairwise": 0.8461767295689242,
+            "singles_plus_pairs": 46.75960946083069,
+            "loss_singles_plus_pairs": 1.5812262157292025
+          },
+          "val": {
+            "measured": 44.85999941825867,
+            "sum_singles": 18.919986486434937,
+            "sum_pairwise": 8.660720825195312,
+            "loss_measured": 1.8850438594818115,
+            "loss_sum_singles": 0.7492261528968811,
+            "loss_sum_pairwise": 0.6263227657207153,
+            "singles_plus_pairs": 27.58070731163025,
+            "loss_singles_plus_pairs": 1.3755489186175964
+          }
+        },
+        {
+          "fraction": 0.5,
+          "calib": {
+            "measured": 16.680002212524414,
+            "sum_singles": 8.560025691986084,
+            "sum_pairwise": 19.679489135742188,
+            "loss_measured": 0.633878231048584,
+            "loss_sum_singles": 0.3606407046318054,
+            "loss_sum_pairwise": 0.1865140639215248,
+            "singles_plus_pairs": 28.23951482772827,
+            "loss_singles_plus_pairs": 0.5471547685533302
+          },
+          "val": {
+            "measured": 14.9399995803833,
+            "sum_singles": 10.279977321624756,
+            "sum_pairwise": -8.459579467773438,
+            "loss_measured": 0.5952271223068237,
+            "loss_sum_singles": 0.36354923248291016,
+            "loss_sum_pairwise": 0.1941961782821977,
+            "singles_plus_pairs": 1.8203978538513184,
+            "loss_singles_plus_pairs": 0.5577454107651079
+          }
+        }
+      ],
+      "top_loss_cells": [
+        {
+          "a": "blocks.6.conv2",
+          "b": "blocks.8.conv1",
+          "frac_a": 0.25,
+          "frac_b": 0.25,
+          "loss_interaction": 0.369132399559021
+        },
+        {
+          "a": "blocks.6.conv2",
+          "b": "blocks.8.conv1",
+          "frac_a": 0.375,
+          "frac_b": 0.25,
+          "loss_interaction": 0.22036205232143402
+        },
+        {
+          "a": "blocks.7.conv1",
+          "b": "blocks.8.conv1",
+          "frac_a": 0.25,
+          "frac_b": 0.25,
+          "loss_interaction": 0.20866191387176514
+        },
+        {
+          "a": "blocks.6.conv2",
+          "b": "blocks.8.conv1",
+          "frac_a": 0.25,
+          "frac_b": 0.375,
+          "loss_interaction": 0.20227299630641937
+        },
+        {
+          "a": "blocks.7.conv1",
+          "b": "blocks.8.conv1",
+          "frac_a": 0.375,
+          "frac_b": 0.25,
+          "loss_interaction": 0.16166569292545319
+        }
+      ]
+    },
+    "4": {
+      "final_val_acc": 0.9216,
+      "recalibrated_val_acc": 92.02,
+      "sig_worse_both_splits": 37,
+      "sig_better_both_splits": 0,
+      "calib_val_pearson": {
+        "interaction": 0.5879312753677368,
+        "loss_interaction": 0.9001202583312988
+      },
+      "second_order": [
+        {
+          "fraction": 0.25,
+          "calib": {
+            "measured": 66.07999801635742,
+            "sum_singles": 42.519980669021606,
+            "sum_pairwise": 63.84059143066406,
+            "loss_measured": 2.9699881076812744,
+            "loss_sum_singles": 1.498516708612442,
+            "loss_sum_pairwise": 3.2985617875783646,
+            "singles_plus_pairs": 106.36057209968567,
+            "loss_singles_plus_pairs": 4.797078496190807
+          },
+          "val": {
+            "measured": 67.0199990272522,
+            "sum_singles": 38.3000373840332,
+            "sum_pairwise": 91.87997436523438,
+            "loss_measured": 3.000188112258911,
+            "loss_sum_singles": 1.484736442565918,
+            "loss_sum_pairwise": 3.9949905332414346,
+            "singles_plus_pairs": 130.18001174926758,
+            "loss_singles_plus_pairs": 5.479726975807353
+          }
+        },
+        {
+          "fraction": 0.375,
+          "calib": {
+            "measured": 35.31999588012695,
+            "sum_singles": 22.119992971420288,
+            "sum_pairwise": -12.300186157226562,
+            "loss_measured": 1.4160771369934082,
+            "loss_sum_singles": 0.7301473915576935,
+            "loss_sum_pairwise": 0.5396672648045637,
+            "singles_plus_pairs": 9.819806814193726,
+            "loss_singles_plus_pairs": 1.2698146563622572
+          },
+          "val": {
+            "measured": 34.700000286102295,
+            "sum_singles": 15.480029582977295,
+            "sum_pairwise": 46.619873046875,
+            "loss_measured": 1.3945375680923462,
+            "loss_sum_singles": 0.6742100119590759,
+            "loss_sum_pairwise": 0.8709894472976885,
+            "singles_plus_pairs": 62.099902629852295,
+            "loss_singles_plus_pairs": 1.5451994592567644
+          }
+        },
+        {
+          "fraction": 0.5,
+          "calib": {
+            "measured": 15.02000093460083,
+            "sum_singles": 11.519968509674072,
+            "sum_pairwise": -6.0597991943359375,
+            "loss_measured": 0.5693908929824829,
+            "loss_sum_singles": 0.36133888363838196,
+            "loss_sum_pairwise": 0.20929062584571057,
+            "singles_plus_pairs": 5.460169315338135,
+            "loss_singles_plus_pairs": 0.5706295094840925
+          },
+          "val": {
+            "measured": 14.600002765655518,
+            "sum_singles": 7.940012216567993,
+            "sum_pairwise": 13.859596252441406,
+            "loss_measured": 0.6218885779380798,
+            "loss_sum_singles": 0.3440868854522705,
+            "loss_sum_pairwise": 0.27877169259863877,
+            "singles_plus_pairs": 21.7996084690094,
+            "loss_singles_plus_pairs": 0.6228585780509093
+          }
+        }
+      ],
+      "top_loss_cells": [
+        {
+          "a": "blocks.6.conv2",
+          "b": "blocks.8.conv1",
+          "frac_a": 0.25,
+          "frac_b": 0.25,
+          "loss_interaction": 0.204258993268013
+        },
+        {
+          "a": "blocks.7.conv1",
+          "b": "blocks.8.conv1",
+          "frac_a": 0.25,
+          "frac_b": 0.25,
+          "loss_interaction": 0.1842270940542221
+        },
+        {
+          "a": "blocks.6.conv2",
+          "b": "blocks.7.conv1",
+          "frac_a": 0.25,
+          "frac_b": 0.25,
+          "loss_interaction": 0.15289092063903809
+        },
+        {
+          "a": "blocks.7.conv2",
+          "b": "blocks.8.conv1",
+          "frac_a": 0.25,
+          "frac_b": 0.25,
+          "loss_interaction": 0.11491891741752625
+        },
+        {
+          "a": "blocks.6.conv1",
+          "b": "blocks.7.conv1",
+          "frac_a": 0.25,
+          "frac_b": 0.25,
+          "loss_interaction": 0.09135255962610245
+        }
+      ]
+    }
+  },
+  "across_seeds": {
+    "profile_loss_pearson": {
+      "0-1": 0.98301762342453,
+      "0-2": 0.9676809906959534,
+      "0-3": 0.9535762071609497,
+      "0-4": 0.988676130771637,
+      "1-2": 0.9498546123504639,
+      "1-3": 0.9351486563682556,
+      "1-4": 0.9823333024978638,
+      "2-3": 0.9876210689544678,
+      "2-4": 0.9438923001289368,
+      "3-4": 0.9308468103408813
+    },
+    "grid_loss_interaction_pearson": {
+      "0-1": 0.8050569891929626,
+      "0-2": 0.7381215691566467,
+      "0-3": 0.7346891760826111,
+      "0-4": 0.7465416789054871,
+      "1-2": 0.8241108655929565,
+      "1-3": 0.8121364116668701,
+      "1-4": 0.8314967155456543,
+      "2-3": 0.8804915547370911,
+      "2-4": 0.7708835601806641,
+      "3-4": 0.8017094135284424
+    }
+  }
+}
