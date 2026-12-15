@@ -336,7 +336,7 @@ It's measured on calibration and validation, with a 95% bootstrap interval for e
 | 37.5% | 1.424 (val 1.435) | 0.676 (0.690) | **1.418** (1.471) |
 | 25% | 2.972 (val 2.964) | 1.488 (1.480) | 4.465 (4.787) |
 
-- **At 37.5–50% of rank, pairs explain the compounding.** Adding the pair terms closes 77–100% of the gap that the singles left, on both image sets.
+- **At 37.5–50% of rank, pairs explain the compounding.** Adding the pair terms closes 77–99% of the gap that the singles left on calibration, and 87–105% on validation.
 - **At 25%, pairs overshoot by half.** Terms involving three or more layers pull the total back down. Heavy damage saturates: a model can only get so wrong.
 - **The same check in accuracy is useless.** The 153-pair sum predicts −18.4 at 50% of rank on calibration and +4.7 on validation. Each single-layer drop appears in 17 pairs, so its measurement noise is counted 17 times.
 
