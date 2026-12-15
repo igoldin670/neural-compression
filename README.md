@@ -358,7 +358,7 @@ Is this one model's quirk? [multi_seed_cifar.py](multi_seed_cifar.py) trains 4 m
 - **The worst pair always involves block 8 conv1 at 25% of rank.** Its partner is block 7 conv1 in 2 seeds and block 6 conv2 in 3.
 
 **What doesn't fully hold:**
-- **Seed 0 was on the lucky side.** In seeds 2 and 3, pairs leave 17–30% of the loss increase unexplained at 37.5% of rank on calibration. So "singles plus pairs" is a good model, not an exact one.
+- **Seed 0 was on the lucky side.** In seeds 2 and 3, pairs leave 17–18% of the loss increase unexplained at 37.5% of rank on calibration, and 20–27% on validation. So "singles plus pairs" is a good model, not an exact one.
 - **The interaction pattern is mostly, not fully, shared between models.** Loss interactions correlate at r = 0.74–0.88 between seeds (mean 0.80). Within one model, calibration and validation agree at 0.90–0.94. Single-layer profiles are more stable, at 0.93–0.99 between seeds.
 
 **What this means for Phase 3:** a pair-aware selector should measure pair terms on the model it's compressing, not reuse another model's. Interactions centered on block 8 conv1 are a safe thing to expect in advance.
