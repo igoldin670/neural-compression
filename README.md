@@ -8,13 +8,15 @@
 
 > Work in progress. Every number below comes from code in this repo that ran on an RTX 3060 Laptop GPU.
 
-**First result:** compressing layers 1 and 2 to rank 32 keeps **97.67% test accuracy** (original: **98.13%**) with **80% fewer parameters** and a file 5× smaller. It is faster on the GPU, but **slower on the CPU** at batch size 1.
+## What I found
 
-**Interaction result:** when each layer alone costs under half a point, compressing both costs about what the two losses add up to (within ±0.3 points). Clear interactions show up only when one layer is compressed hard, and they go **both ways**: worse than additive when layer 2 is at rank 8, better than additive when layer 1 is at rank 8. Across 5 training seeds, the worse-than-additive cell (layer 1 at 16, layer 2 at 8) was positive every time (+1.0 to +7.3 points). The better-than-additive one appeared in only 3 of 5 seeds. [Across seeds](#across-5-training-seeds)
-
-**Per-layer selection result:** choosing a rank for each layer **did not beat** uniform compression on accuracy at the same parameter budget. At the two largest budgets it found models **11% and 16% smaller** with the same validation accuracy, within ±0.2 points. A second selector that profiles layers by **loss** instead of accuracy picked **the same ranks as uniform** at 5 of 6 budgets. For this network, uniform rank is already close to the best this method can find. Across 5 seeds, the selector was never clearly better than uniform, and was clearly worse twice, both times at the r=16 budget.
-
-**Quantization result:** 4-bit weights keep **98.08% test accuracy** (original: 98.13%). Across 5 seeds, int4 costs 0.05 validation points on average. With bit-packing, int4 is a **138.6 KB** file, 7.6× smaller than the original. SVD rank 32 plus 8-bit weights gives a **59.6 KB** file, 18× smaller than the original, with 97.30% validation accuracy. Neither version runs faster, because my layer converts the weights back to float on every call.
+| Question | Answer so far |
+| --- | --- |
+| [Do losses add up in ResNet-20?](#across-5-seeds-resnet-20) | **Not under heavier compression.** With every compressed conv at 37.5% of its rank, the loss increase was 1.9–2.8× the sum of the single-layer increases across 5 seeds. Adding a term for each pair of layers predicts 82–100% of it. |
+| [Do they add up in a small MNIST network?](#across-5-training-seeds) | **Mostly, when compression is mild.** The average interaction stayed between −0.06 and +0.11 points in every seed. With layer 1 at rank 16 and layer 2 at rank 8, the pair cost 1.0 to 7.3 points more than the two separate losses. |
+| [Does choosing a rank per layer beat one shared rank?](#loss-based-selection) | **No.** Over 30 seed and budget comparisons, the loss-based selector was never clearly better than uniform rank and was clearly worse twice. |
+| [How small can the MNIST model get?](#quantization) | **4-bit weights** gave a 138.6 KB file, 7.6× smaller, with 98.08% test accuracy against 98.13% for the original. **Rank 32 plus 8-bit weights** gave 59.6 KB, 18× smaller, with 97.30% validation accuracy. |
+| [Do the compressed models run faster?](#rank-sweep) | **Only rank reduction on MNIST, and only on the GPU.** Every compressed MNIST model was slower on the CPU for a single image, and quantization gave no speedup. |
 
 ## Roadmap
 
@@ -41,7 +43,7 @@ An MLP with three linear layers (784 → 256 → 256 → 10, 269,322 parameters)
 | Train | 50,000 | fitting weights |
 | Calibration | 5,000 | held back for later per-layer tuning |
 | Validation | 5,000 | choosing settings |
-| Test | 10,000 | final results only (not touched yet) |
+| Test | 10,000 | final results only |
 
 **Validation accuracy: 97.80%** (epoch 15). Two runs with the same seed gave byte-identical weights. [Training log](results/train.json)
 
@@ -276,6 +278,8 @@ A conv weight has shape (out, in, 3, 3). Each output channel is a dot product wi
 
 From here on, every ResNet-20 experiment includes recalibration, so the interaction grid measures compression and not stale batch-norm statistics.
 
+Raw numbers: [results/sweep_cifar.json](results/sweep_cifar.json).
+
 ### Per-layer profiles and a first additivity check
 
 [profile_cifar.py](profile_cifar.py) compresses one block conv at a time, at each fraction of its rank, recalibrates batch norm, and measures the drop against the recalibrated original (92.58% calibration, 92.20% validation). That's 108 single-layer models and 6 combined ones, in 75 seconds on the 3060.
@@ -351,7 +355,7 @@ Is this one model's quirk? [multi_seed_cifar.py](multi_seed_cifar.py) trains 4 m
 ![Predicted over measured loss increase for 5 seeds. The sum of single-layer losses predicts 0.36 to 0.63 of the real increase at every fraction. Adding pairwise interactions gives 0.79 to 1.05 at 37.5% and 50% of rank, and overshoots to 1.26 to 1.79 at 25%.](assets/cifar_seeds.png)
 
 **What holds in every seed:**
-- **Compounding is real.** With every conv at 37.5% of rank, the real loss increase is 2.0–2.8× the sum of single-layer increases.
+- **Compounding is real.** With every conv at 37.5% of rank, the real loss increase is 1.9–2.8× the sum of single-layer increases.
 - **Pairs explain most of it.** Adding the 153 pair terms brings the prediction to 82–100% of the real loss increase at 37.5% of rank, and 79–105% at 50%. Validation gives 73–111% and 76–100%.
 - **At 25% of rank, pairs always overshoot,** by 26–79%. Terms involving three or more layers pull the total back down.
 - **Worse-than-additive cells are common; better-than-additive cells are not.** Each seed has 24–95 cells significantly worse than additive on both image sets, and 0–2 significantly better. That's about what chance would give.
@@ -364,8 +368,6 @@ Is this one model's quirk? [multi_seed_cifar.py](multi_seed_cifar.py) trains 4 m
 **What this means for Phase 3:** a pair-aware selector should measure pair terms on the model it's compressing, not reuse another model's. Interactions centered on block 8 conv1 are a safe thing to expect in advance.
 
 Raw numbers: [results/seeds_cifar/](results/seeds_cifar/).
-
-Raw numbers: [results/sweep_cifar.json](results/sweep_cifar.json).
 
 ## Run it
 
