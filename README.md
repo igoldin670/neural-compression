@@ -12,7 +12,7 @@
 
 | Question | Answer so far |
 | --- | --- |
-| [Do losses add up in ResNet-20?](#across-5-seeds-resnet-20) | **Not under heavier compression.** With every compressed conv at 37.5% of its rank, the loss increase was 1.9–2.8× the sum of the single-layer increases across 5 seeds. Adding a term for each pair of layers predicts 82–100% of it. |
+| [Do losses add up in ResNet-20?](#across-5-seeds-resnet-20) | **Not under heavier compression.** With every compressed conv at 37.5% of its rank, the loss increase on calibration data was 1.9–2.8× the sum of the single-layer increases across 5 seeds. Adding a term for each pair of layers predicts 82–100% of it there, and 73–111% on validation data. |
 | [Do they add up in a small MNIST network?](#across-5-training-seeds) | **Mostly, when compression is mild.** The average interaction stayed between −0.06 and +0.11 points in every seed. With layer 1 at rank 16 and layer 2 at rank 8, the pair cost 1.0 to 7.3 points more than the two separate losses. |
 | [Does choosing a rank per layer beat one shared rank?](#loss-based-selection) | **No.** Over 30 seed and budget comparisons, the loss-based selector was never clearly better than uniform rank and was clearly worse twice. |
 | [How small can the MNIST model get?](#quantization) | **4-bit weights** gave a 138.6 KB file, 7.6× smaller, with 98.08% test accuracy against 98.13% for the original. **Rank 32 plus 8-bit weights** gave 59.6 KB, 18× smaller, with 97.30% validation accuracy. |
@@ -83,7 +83,7 @@ Layers 1 and 2 are compressed to the same rank r. Layer 3 (256 → 10) is left a
 | Rank 32 | 97.67% |
 
 **What got worse:**
-- **CPU speed at batch size 1.** Every compressed model is slower than the original (66–176 µs vs 52 µs). Each compressed layer becomes two matrix multiplies, and at one image the fixed cost per layer outweighs the smaller math. Rank 64 is the slowest. Repeated runs gave 167–175 µs, so this isn't noise. I haven't found out why that shape is slow.
+- **CPU speed at batch size 1.** Every compressed model is slower than the original (64–176 µs vs 52 µs). Each compressed layer becomes two matrix multiplies, and at one image the fixed cost per layer outweighs the smaller math. Rank 64 is the slowest. Repeated runs gave 167–175 µs, so this isn't noise. I haven't found out why that shape is slow.
 - **Accuracy below rank 32.** It falls off a cliff: 88% at rank 16 and 57% at rank 8.
 
 **Measurement notes:** GPU time is the average of 100 batches of 5,000 images after 10 warm-up batches. CPU time is the median of 3,000 single-image calls with PyTorch's default 14 threads. Validation differences under about 0.3 points are within noise for 5,000 images. Raw numbers: [results/sweep.json](results/sweep.json).
@@ -355,7 +355,7 @@ Is this one model's quirk? [multi_seed_cifar.py](multi_seed_cifar.py) trains 4 m
 ![Predicted over measured loss increase for 5 seeds. The sum of single-layer losses predicts 0.36 to 0.63 of the real increase at every fraction. Adding pairwise interactions gives 0.79 to 1.05 at 37.5% and 50% of rank, and overshoots to 1.26 to 1.79 at 25%.](assets/cifar_seeds.png)
 
 **What holds in every seed:**
-- **Compounding is real.** With every conv at 37.5% of rank, the real loss increase is 1.9–2.8× the sum of single-layer increases.
+- **Compounding is real.** With every conv at 37.5% of rank, the real loss increase is 1.9–2.8× the sum of single-layer increases on calibration, and 2.1–2.5× on validation.
 - **Pairs explain most of it.** Adding the 153 pair terms brings the prediction to 82–100% of the real loss increase at 37.5% of rank, and 79–105% at 50%. Validation gives 73–111% and 76–100%.
 - **At 25% of rank, pairs always overshoot,** by 26–79%. Terms involving three or more layers pull the total back down.
 - **Worse-than-additive cells are common; better-than-additive cells are not.** Each seed has 24–95 cells significantly worse than additive on both image sets, and 0–2 significantly better. That's about what chance would give.
